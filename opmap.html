@@ -1,515 +1,690 @@
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="pl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OpMap 2D Standalone</title>
-    <style>
-        body {
-            margin: 0;
-            background: #111;
-            color: #ccc;
-            font-family: monospace;
-            display: flex;
-            flex-direction: column;
-            height: 100vh;
-            overflow: hidden;
-        }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Deep Bit-Map Explorer v7.0 - Logic Programmer</title>
+  <style>
+    body {
+      margin: 0;
+      background: #000;
+      color: #fff;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      background: #0a0a0a;
+      padding: 0.5rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      border-bottom: 1px solid #222;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+    .control-group { 
+      display: flex; 
+      align-items: center; 
+      gap: 0.4rem; 
+    }
+    .control-group label {
+      color: #999;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+    input, select {
+      background: #111;
+      border: 1px solid #333;
+      color: #fff;
+      padding: 0.4rem 0.6rem;
+      border-radius: 0.25rem;
+      font-family: monospace;
+      font-size: 0.85rem;
+    }
+    input[type="range"] { 
+      cursor: pointer; 
+      width: 120px;
+      height: 4px;
+      background: #222;
+      border: none;
+      outline: none;
+      border-radius: 2px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      background: #fbbf24;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      background: #fbbf24;
+      border-radius: 50%;
+      cursor: pointer;
+      border: none;
+    }
+    input[type="checkbox"] { 
+      cursor: pointer; 
+      width: 18px; 
+      height: 18px;
+      accent-color: #fbbf24;
+    }
+    
+    button {
+        background: #fbbf24;
+        color: #000;
+        border: none;
+        padding: 0.45rem 0.8rem;
+        border-radius: 0.25rem;
+        cursor: pointer;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.85rem;
+        transition: 0.2s;
+    }
+    button:hover { background: #f59e0b; }
+    button.secondary { background: #222; color: #fff; }
+    button.success { background: #fbbf24; }
 
-        #toolbar {
-            flex: 0 0 40px;
-            background: #000;
-            border-bottom: 1px solid #333;
-            display: flex;
-            align-items: center;
-            padding: 0 16px;
-            gap: 16px;
-            user-select: none;
-        }
+    /* Programator Bitowy - 4 przyciski */
+    .logic-programmer {
+        display: flex;
+        gap: 6px;
+        background: #111;
+        padding: 6px;
+        border-radius: 6px;
+        border: 1px solid #333;
+    }
+    .bit-btn {
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #000;
+        border: 2px solid #333;
+        border-radius: 4px;
+        font-family: monospace;
+        font-weight: bold;
+        font-size: 1rem;
+        cursor: pointer;
+        user-select: none;
+        transition: 0.1s;
+        color: #666;
+    }
+    .bit-btn.active {
+        background: #fbbf24;
+        color: #000;
+        border-color: #fbbf24;
+    }
+    .bit-label {
+        font-size: 0.65rem;
+        color: #555;
+        margin-top: 2px;
+    }
+    .logic-label {
+        font-size: 0.75rem;
+        color: #999;
+        font-family: monospace;
+        margin-left: 8px;
+        min-width: 80px;
+    }
+    
+    /* Radio Group dla palet */
+    .palette-radio-group {
+        display: flex;
+        gap: 0.6rem;
+        background: #111;
+        padding: 0.4rem 0.6rem;
+        border-radius: 0.25rem;
+        border: 1px solid #333;
+    }
+    .palette-radio-group label {
+        display: flex;
+        align-items: center;
+        gap: 0.3rem;
+        cursor: pointer;
+        font-size: 0.8rem;
+        color: #999;
+    }
+    .palette-radio-group input[type="radio"] {
+        cursor: pointer;
+        width: 14px;
+        height: 14px;
+        margin: 0;
+        accent-color: #fbbf24;
+    }
+    
+    #bitsSlider { width: 100px; }
+    .status-bar {
+      margin-left: auto;
+      font-size: 0.8rem;
+      color: #666;
+      display: flex;
+      gap: 0.8rem;
+      align-items: center;
+    }
+    
+    main {
+      flex: 1;
+      position: relative;
+      cursor: crosshair;
+      overflow: hidden;
+      background: #000;
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      image-rendering: pixelated;
+    }
 
-        .control-group {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
+    #inspector {
+        position: absolute;
+        right: 20px;
+        top: 20px;
+        background: rgba(10, 10, 10, 0.9);
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid #333;
+        font-size: 0.85rem;
+        backdrop-filter: blur(4px);
+        z-index: 30;
+        min-width: 200px;
+    }
 
-        label {
-            color: #888;
-            font-size: 12px;
-        }
-
-        input[type="range"] {
-            width: 100px;
-            accent-color: #f59e0b;
-        }
-
-        input[type="number"] {
-            background: #222;
-            border: 1px solid #444;
-            color: #fff;
-            width: 50px;
-            padding: 2px 4px;
-        }
-
-        select {
-            background: #222;
-            border: 1px solid #444;
-            color: #fff;
-            padding: 2px 4px;
-        }
-
-        button {
-            background: #333;
-            border: 1px solid #555;
-            color: #ddd;
-            cursor: pointer;
-            padding: 2px 8px;
-            font-size: 10px;
-        }
-
-        button:hover {
-            background: #444;
-        }
-
-        #viewport {
-            flex: 1;
-            position: relative;
-            background: #000;
-            overflow: hidden;
-            cursor: crosshair;
-        }
-
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-            image-rendering: pixelated;
-        }
-
-        #debug {
-            position: absolute;
-            bottom: 8px;
-            left: 8px;
-            font-size: 10px;
-            color: #555;
-            pointer-events: none;
-        }
-
-        #controls-help {
-            position: absolute;
-            top: 8px;
-            right: 8px;
-            font-size: 10px;
-            color: #555;
-            text-align: right;
-            pointer-events: none;
-        }
-    </style>
+    #ui-overlay {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      pointer-events: none;
+      background: rgba(10, 10, 10, 0.9);
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      font-size: 0.85rem;
+      backdrop-filter: blur(4px);
+    }
+    .absurd-meter { margin-top: 5px; color: #fbbf24; font-style: italic; }
+  </style>
 </head>
-
 <body>
 
-    <div id="toolbar">
-        <div class="control-group">
-            <label>BITS</label>
-            <input type="range" id="bitsRange" min="1" max="64" value="10">
-            <input type="number" id="bitsInput" value="10" min="1" max="128">
-        </div>
+<header>
+  <div class="control-group">
+    <label>Bity:</label>
+    <input type="range" id="bitsSlider" min="1" max="64" step="1" value="8">
+    <span id="bitsDisplay" style="font-family: monospace; color: #fbbf24; min-width: 25px;">8</span>
+  </div>
 
-        <div class="control-group">
-            <label>OP</label>
-            <select id="opSelect"></select>
-        </div>
+  <div class="control-group">
+    <label>Zoom:</label>
+    <input type="range" id="zoomSlider" min="-128" max="10" step="0.01" value="-3">
+  </div>
 
-        <div class="control-group">
-            <label>PALETTE</label>
-            <select id="paletteSelect">
-                <option value="0">VOLT</option>
-                <option value="1">GREY</option>
-                <option value="2">MIX</option>
-            </select>
-        </div>
+  <div class="control-group">
+    <label><input type="checkbox" id="fitCheck" checked> Fit</label>
+  </div>
 
-        <div class="control-group">
-            <label>ZOOM</label>
-            <input type="range" id="zoomSlider" min="-10" max="10" step="0.1" value="-2">
+  <div class="control-group">
+    <label>Prawda f(A,B):</label>
+    <div class="logic-programmer">
+        <div style="display: flex; flex-direction: column; align-items: center;">
+            <div class="bit-btn" data-bit="0" title="f(0,0)">0</div>
+            <div class="bit-label">00</div>
         </div>
-
-        <div class="control-group">
-            <button id="btnCenter">CENTER</button>
+        <div style="display: flex; flex-direction: column; align-items: center;">
+            <div class="bit-btn" data-bit="1" title="f(0,1)">1</div>
+            <div class="bit-label">01</div>
         </div>
-    </div>
-
-    <div id="viewport">
-        <canvas id="canvas"></canvas>
-        <div id="debug">0, 0 | 1.0x</div>
-        <div id="controls-help">
-            LMB: Drag to Pan<br>
-            Wheel: Zoom
+        <div style="display: flex; flex-direction: column; align-items: center;">
+            <div class="bit-btn" data-bit="2" title="f(1,0)">1</div>
+            <div class="bit-label">10</div>
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: center;">
+            <div class="bit-btn" data-bit="3" title="f(1,1)">0</div>
+            <div class="bit-label">11</div>
         </div>
     </div>
+    <div id="logicName" class="logic-label">XOR</div>
+  </div>
+  
+  <div class="control-group">
+    <label>Paleta:</label>
+    <div class="palette-radio-group">
+        <label><input type="radio" name="palette" value="voltage" checked> Voltage</label>
+        <label><input type="radio" name="palette" value="grey"> Grey</label>
+        <label><input type="radio" name="palette" value="hamming"> Hamming</label>
+        <label><input type="radio" name="palette" value="parity"> Parity</label>
+        <label><input type="radio" name="palette" value="mix"> Mix</label>
+        <label><input type="radio" name="palette" value="acid"> Acid</label>
+        <label><input type="radio" name="palette" value="quantum"> Quantum</label>
+    </div>
+  </div>
 
-    <script>
-        // --- OP CODES ---
-        const OP_CODES = [
-            { id: 0, name: 'NULL (0)', desc: '0' },
-            { id: 1, name: 'NOR (1)', desc: '~(A | B)' },
-            { id: 2, name: 'Xq (2)', desc: 'A & ~B' }, // A and not B
-            { id: 3, name: 'NOT B (3)', desc: '~B' },
-            { id: 4, name: 'Yq (4)', desc: '~A & B' }, // B and not A
-            { id: 5, name: 'NOT A (5)', desc: '~A' },
-            { id: 6, name: 'XOR (6)', desc: 'A ^ B' },
-            { id: 7, name: 'NAND (7)', desc: '~(A & B)' },
-            { id: 8, name: 'AND (8)', desc: 'A & B' },
-            { id: 9, name: 'XNOR (9)', desc: '~(A ^ B)' },
-            { id: 10, name: 'A (10)', desc: 'A' },
-            { id: 11, name: 'IMP B (11)', desc: 'A | ~B' }, // A or not B
-            { id: 12, name: 'B (12)', desc: 'B' },
-            { id: 13, name: 'IMP A (13)', desc: '~A | B' }, // B or not A
-            { id: 14, name: 'OR (14)', desc: 'A | B' },
-            { id: 15, name: 'ON (15)', desc: '1' }
-        ];
+  <div class="control-group">
+    <label><input type="checkbox" id="edgeCheck"> Edge</label>
+  </div>
 
-        // --- STATE ---
-        let state = {
-            bits: 10,
-            op: 6,
-            palette: 0,
-            x: 0,
-            y: 0,
-            zoom: 0.25
-        };
+  <button id="btnExport" class="success">Eksport</button>
+  
+  <div class="status-bar">
+    <span id="coordDisplay">X: 0 Y: 0</span>
+  </div>
+</header>
 
-        // --- MATH ---
-        function popcnt32(n) {
-            n = n - ((n >>> 1) & 0x55555555);
-            n = (n & 0x33333333) + ((n >>> 2) & 0x33333333);
-            return (((n + (n >>> 4)) & 0x0F0F0F0F) * 0x01010101) >>> 24;
+<main id="viewport">
+  <canvas id="canvas"></canvas>
+  
+  <div id="inspector">
+      <div style="font-size: 0.75rem; color: #666; margin-bottom: 10px; font-style: italic;">click on a pixel to see operation details</div>
+      <div id="inspectorContent" style="display: none;">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; line-height: 1.6;">
+              <div id="inspA" style="color: #ccc;"></div>
+              <div id="inspOp" style="color: #fbbf24; margin: 4px 0;"></div>
+              <div id="inspB" style="color: #ccc;"></div>
+              <div style="border-top: 1px solid #333; margin: 8px 0;"></div>
+              <div id="inspResult" style="color: #fbbf24;"></div>
+              <div id="inspVoltageSimple" style="color: #fbbf24; margin-top: 6px; font-weight: bold;"></div>
+          </div>
+      </div>
+  </div>
+
+  <div id="ui-overlay">
+    <b style="color:#fbbf24">Eksplorator BWC v7.0</b>
+    <div id="absurdMeter" class="absurd-meter"></div>
+  </div>
+  
+  <div style="position: absolute; bottom: 20px; right: 20px; color: #444; font-size: 0.75rem; pointer-events: none;">
+    Borkowski + Claude
+  </div>
+</main>
+
+<script>
+/**
+ * RDZEŃ MATEMATYCZNY
+ */
+const popcnt32 = (n) => {
+    n = n - ((n >> 1) & 0x55555555);
+    n = (n & 0x33333333) + ((n >> 2) & 0x33333333);
+    return (((n + (n >> 4)) & 0x0F0F0F0F) * 0x01010101) >> 24;
+};
+
+const popcntBig = (n) => {
+    let count = 0;
+    let temp = n < 0n ? -n : n;
+    while (temp > 0n) { temp &= temp - 1n; count++; }
+    return count;
+};
+
+function applyLogicTurbo(a, b, mask, bits) {
+    if (typeof a === 'bigint') {
+        const bitMask = (1n << BigInt(bits)) - 1n;
+        const bigMask = BigInt(mask);
+        const m0 = (bigMask & 1n) ? ((~a & bitMask) & (~b & bitMask)) : 0n;
+        const m1 = ((bigMask >> 1n) & 1n) ? ((~a & bitMask) & b) : 0n;
+        const m2 = ((bigMask >> 2n) & 1n) ? (a & (~b & bitMask)) : 0n;
+        const m3 = ((bigMask >> 3n) & 1n) ? (a & b) : 0n;
+        return (m0 | m1 | m2 | m3) & bitMask;
+    }
+    const bitMask = bits === 32 ? 0xffffffff : (1 << bits) - 1;
+    const m0 = (mask & 1) ? ((~a & bitMask) & (~b & bitMask)) : 0;
+    const m1 = ((mask >> 1) & 1) ? ((~a & bitMask) & b) : 0;
+    const m2 = ((mask >> 2) & 1) ? (a & (~b & bitMask)) : 0;
+    const m3 = ((mask >> 3) & 1) ? (a & b) : 0;
+    return (m0 | m1 | m2 | m3) & bitMask;
+}
+
+const LOGIC_NAMES = {
+    0: "FALSE", 1: "NOR", 2: "A > B", 3: "NOT A", 4: "A < B", 5: "NOT B",
+    6: "XOR", 7: "NAND", 8: "AND", 9: "XNOR", 10: "B", 11: "A OR NOT B",
+    12: "A", 13: "NOT A OR B", 14: "OR", 15: "TRUE"
+};
+
+/**
+ * ZARZĄDZANIE BITAMI
+ */
+let currentMask = 6; // Domyślnie XOR (0110)
+
+function updateLogicUI() {
+    document.querySelectorAll('.bit-btn').forEach(btn => {
+        const bit = parseInt(btn.dataset.bit);
+        const isActive = (currentMask >> bit) & 1;
+        btn.innerText = isActive ? '1' : '0';
+        btn.classList.toggle('active', isActive);
+    });
+    document.getElementById('logicName').innerText = LOGIC_NAMES[currentMask] || "Custom";
+}
+
+document.querySelectorAll('.bit-btn').forEach(btn => {
+    btn.onclick = () => {
+        const bit = parseInt(btn.dataset.bit);
+        currentMask ^= (1 << bit);
+        updateLogicUI();
+        render();
+    };
+});
+
+function hslToRgb(h, s, l) {
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    const m = l - c / 2;
+    let r, g, b;
+    if (h < 60) { r = c; g = x; b = 0; }
+    else if (h < 120) { r = x; g = c; b = 0; }
+    else if (h < 180) { r = 0; g = c; b = x; }
+    else if (h < 240) { r = 0; g = x; b = c; }
+    else if (h < 300) { r = x; g = 0; b = c; }
+    else { r = c; g = 0; b = x; }
+    return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+}
+
+// Helper: get metric value for a given spin/bits/palette combination
+function getMetricValue(spin, bits, palette) {
+    const popcount = (spin + bits) / 2;
+    
+    switch (palette) {
+        case 'hamming':
+            return popcount / bits; // 0 to 1
+        case 'parity':
+            return (popcount % 2); // 0 or 1
+        case 'voltage':
+        case 'grey':
+        case 'mix':
+        case 'acid':
+        case 'quantum':
+        default:
+            return spin / bits; // -1 to 1 (voltage)
+    }
+}
+
+// Palette color definitions for diffuse (normal) mode
+function getPaletteColor(spin, bits, palette, gradient = 0, edgeMode = false) {
+    // Edge mode: ALWAYS return grayscale gradient
+    if (edgeMode) {
+        const intensity = Math.floor(gradient * 255);
+        return [intensity, intensity, intensity];
+    }
+    
+    // Normal diffuse mode - palette-specific colors
+    const a = Math.abs(spin) / bits; // normalized absolute voltage
+    
+    switch (palette) {
+        case 'voltage': {
+            // Classic red/blue voltage
+            if (spin === 0) return [255, 255, 255]; // white at 0
+            return spin > 0 
+                ? [255, 80 - a*80, 80 - a*80]  // red for positive
+                : [80 - a*80, 80 - a*80, 255]; // blue for negative
         }
-
-        function popcntBig(n) {
-            let count = 0n;
-            let temp = n < 0n ? -n : n;
-            while (temp > 0n) { temp &= temp - 1n; count++; }
-            return Number(count);
+        
+        case 'grey': {
+            // Grayscale based on absolute voltage
+            const gray = 255 - (a * 200);
+            return [gray, gray, gray];
         }
+        
+        case 'hamming': {
+            // Hamming weight: raw count of 1s (0 to bits)
+            const popcount = (spin + bits) / 2;
+            const normalized = popcount / bits; // 0 to 1
+            const intensity = Math.floor(normalized * 255);
+            return [intensity, intensity, intensity];
+        }
+        
+        case 'parity': {
+            // Parity: even/odd number of 1s
+            const popcount = (spin + bits) / 2;
+            const isOdd = popcount % 2 === 1;
+            return isOdd ? [255, 255, 255] : [0, 0, 0];
+        }
+        
+        case 'mix': {
+            // Mix of Voltage and Grey
+            const gray = 255 - (a * 200);
+            const [rv, gv, bv] = spin > 0 
+                ? [255, 80 - a*80, 80 - a*80] 
+                : [80 - a*80, 80 - a*80, 255];
+            return [(rv + gray)/2, (gv + gray)/2, (bv + gray)/2];
+        }
+        
+        case 'acid': {
+            // HSL rainbow
+            const normalized = spin / bits; // -1 to 1
+            const hue = (normalized * 0.5 + 0.5) * 360; // 0-360
+            return hslToRgb(hue, 1, 0.5);
+        }
+        
+        case 'quantum': {
+            // Phase-based sinusoidal
+            const phase = (spin / bits) * Math.PI * 2;
+            const r = Math.floor(127.5 + 127.5 * Math.sin(phase));
+            const g = Math.floor(127.5 + 127.5 * Math.sin(phase + Math.PI * 2/3));
+            const b = Math.floor(127.5 + 127.5 * Math.sin(phase + Math.PI * 4/3));
+            return [r, g, b];
+        }
+        
+        default: {
+            // Fallback to voltage
+            if (spin === 0) return [255, 255, 255];
+            return spin > 0 
+                ? [255, 80 - a*80, 80 - a*80] 
+                : [80 - a*80, 80 - a*80, 255];
+        }
+    }
+}
 
-        function applyLogic(a, b, op, bits) {
-            let m0, m1, m2, m3;
+const view = { x: 0, y: 0, zoom: 0.1, bits: 8 };
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const viewport = document.getElementById('viewport');
+const zoomSlider = document.getElementById('zoomSlider');
+const fitCheck = document.getElementById('fitCheck');
+const inspector = document.getElementById('inspector');
 
-            if (bits <= 31) {
-                const mask = (1 << bits) - 1;
-                const valA = a & mask;
-                const valB = b & mask;
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    if (fitCheck.checked) {
+        applyFit();
+    } else {
+        render();
+    }
+}
 
-                m0 = (op & 1) ? ((~valA & mask) & (~valB & mask)) : 0;
-                m1 = ((op >> 1) & 1) ? ((~valA & mask) & valB) : 0;
-                m2 = ((op >> 2) & 1) ? (valA & (~valB & mask)) : 0;
-                m3 = ((op >> 3) & 1) ? (valA & valB) : 0;
+function applyFit() {
+    const bits = view.bits;
+    const worldSize = Math.pow(2, bits);
+    const winW = window.innerWidth;
+    const winH = window.innerHeight - 60;
+    view.zoom = Math.min(winW / worldSize, winH / worldSize);
+    view.x = (worldSize / 2) - (winW / (2 * view.zoom));
+    view.y = (worldSize / 2) - (winH / (2 * view.zoom));
+    zoomSlider.value = Math.log2(view.zoom).toFixed(2);
+    render();
+}
 
-                return (m0 | m1 | m2 | m3) & mask;
-            } else {
-                const bitMask = (1n << BigInt(bits)) - 1n;
-                const bigA = BigInt(a);
-                const bigB = BigInt(b);
-                const bigOp = BigInt(op);
+function render() {
+    const w = canvas.width, h = canvas.height;
+    const imgData = ctx.createImageData(w, h);
+    const data = imgData.data;
+    const palette = document.querySelector('input[name="palette"]:checked').value;
+    const bits = view.bits;
+    const invZoom = 1 / view.zoom;
+    const isLarge = bits > 31;
+    const worldSizeBig = isLarge ? BigInt(2) ** BigInt(bits) : BigInt(Math.pow(2, bits));
+    const edgeMode = document.getElementById('edgeCheck').checked;
 
-                m0 = (bigOp & 1n) ? ((~bigA & bitMask) & (~bigB & bitMask)) : 0n;
-                m1 = ((bigOp >> 1n) & 1n) ? ((~bigA & bitMask) & bigB) : 0n;
-                m2 = ((bigOp >> 2n) & 1n) ? (bigA & (~bigB & bitMask)) : 0n;
-                m3 = ((bigOp >> 3n) & 1n) ? (bigA & bigB) : 0n;
-
-                return (m0 | m1 | m2 | m3) & bitMask;
+    for (let py = 0; py < h; py++) {
+        const worldY = isLarge ? BigInt(Math.floor(view.y + py * invZoom)) : Math.floor(view.y + py * invZoom);
+        const yValid = worldY >= 0n && worldY < worldSizeBig;
+        for (let px = 0; px < w; px++) {
+            const worldX = isLarge ? BigInt(Math.floor(view.x + px * invZoom)) : Math.floor(view.x + px * invZoom);
+            const i = (py * w + px) * 4;
+            if (!yValid || worldX < 0n || worldX >= worldSizeBig) {
+                data[i]=4; data[i+1]=4; data[i+2]=8; data[i+3]=255;
+                continue;
             }
-        }
-
-        // --- RENDER ---
-        const canvas = document.getElementById('canvas');
-        const ctx = canvas.getContext('2d', { alpha: false });
-        const debugDiv = document.getElementById('debug');
-        const zoomSlider = document.getElementById('zoomSlider');
-
-        let animationFrame = null;
-
-        function render() {
-            if (!canvas.width) resize();
-
-            const w = canvas.width;
-            const h = canvas.height;
-            const imgData = ctx.createImageData(w, h);
-            const data = imgData.data;
-
-            const { bits, op, palette, x: vx, y: vy, zoom } = state;
-            const invZoom = 1 / zoom;
-
-            const isLarge = bits > 31;
-            const worldMax = isLarge ? 2n ** BigInt(bits) : Math.pow(2, bits);
-
-            for (let py = 0; py < h; py++) {
-                const worldY_num = vy + py * invZoom;
-                const wy_num = Math.floor(worldY_num);
-
-                // Out of bounds Y check
-                if (!isLarge) {
-                    if (wy_num < 0 || wy_num >= worldMax) {
-                        // No Grid, just Black
-                        const rowOffset = py * w * 4;
-                        for (let gx = 0; gx < w; gx++) {
-                            const idx = rowOffset + gx * 4;
-                            data[idx] = 0; data[idx + 1] = 0; data[idx + 2] = 0; data[idx + 3] = 255;
-                        }
-                        continue;
+            const res = applyLogicTurbo(worldX, worldY, currentMask, bits);
+            const pCount = isLarge ? popcntBig(res) : popcnt32(res);
+            const spin = pCount - (bits - pCount);
+            
+            let gradient = 0;
+            if (edgeMode) {
+                // Calculate gradient based on palette-specific metric
+                const currentMetric = getMetricValue(spin, bits, palette);
+                
+                // Calculate 8 neighbor metrics with weights
+                const sqrt2 = Math.sqrt(2);
+                const neighbors = [
+                    [worldX, isLarge ? worldY - 1n : worldY - 1, sqrt2],
+                    [worldX, isLarge ? worldY + 1n : worldY + 1, sqrt2],
+                    [isLarge ? worldX - 1n : worldX - 1, worldY, sqrt2],
+                    [isLarge ? worldX + 1n : worldX + 1, worldY, sqrt2],
+                    [isLarge ? worldX - 1n : worldX - 1, isLarge ? worldY - 1n : worldY - 1, 1],
+                    [isLarge ? worldX + 1n : worldX + 1, isLarge ? worldY - 1n : worldY - 1, 1],
+                    [isLarge ? worldX - 1n : worldX - 1, isLarge ? worldY + 1n : worldY + 1, 1],
+                    [isLarge ? worldX + 1n : worldX + 1, isLarge ? worldY + 1n : worldY + 1, 1]
+                ];
+                let maxWeightedDiff = 0;
+                for (const [nx, ny, weight] of neighbors) {
+                    if (nx >= 0n && nx < worldSizeBig && ny >= 0n && ny < worldSizeBig) {
+                        const nRes = applyLogicTurbo(nx, ny, currentMask, bits);
+                        const nCount = isLarge ? popcntBig(nRes) : popcnt32(nRes);
+                        const nSpin = nCount - (bits - nCount);
+                        const nMetric = getMetricValue(nSpin, bits, palette);
+                        const weightedDiff = Math.abs(currentMetric - nMetric) * weight;
+                        if (weightedDiff > maxWeightedDiff) maxWeightedDiff = weightedDiff;
                     }
                 }
-
-                const wy = isLarge ? BigInt(wy_num) : wy_num;
-
-                for (let px = 0; px < w; px++) {
-                    const worldX_num = vx + px * invZoom;
-                    const wx_num = Math.floor(worldX_num);
-
-                    let inBounds = true;
-                    if (isLarge) {
-                        const wxBig = BigInt(wx_num);
-                        if (wxBig < 0n || wxBig >= worldMax || wy < 0n || wy >= worldMax) inBounds = false;
-                    } else {
-                        if (wx_num < 0 || wx_num >= worldMax) inBounds = false;
-                    }
-
-                    const i = (py * w + px) * 4;
-
-                    if (!inBounds) {
-                        // Pure Black
-                        data[i] = 0; data[i + 1] = 0; data[i + 2] = 0; data[i + 3] = 255;
-                        continue;
-                    }
-
-                    const wx = isLarge ? BigInt(wx_num) : wx_num;
-                    const res = applyLogic(wx, wy, op, bits);
-
-                    let pCount = 0;
-                    if (isLarge) pCount = popcntBig(res);
-                    else pCount = popcnt32(res);
-
-                    let spin = pCount - (bits - pCount);
-
-                    // --- PALETTES ---
-                    if (palette === 0) { // VOLT (White Zero, Red+, Blue-)
-                        if (spin === 0) {
-                            data[i] = 255; data[i + 1] = 255; data[i + 2] = 255;
-                        } else if (spin > 0) {
-                            const a = spin / bits;
-                            const val = Math.max(0, 80 - (a * 80));
-                            data[i] = 255; data[i + 1] = val; data[i + 2] = val;
-                        } else {
-                            const a = Math.abs(spin) / bits;
-                            const val = Math.max(0, 80 - (a * 80));
-                            data[i] = val; data[i + 1] = val; data[i + 2] = 255;
-                        }
-                    }
-                    else if (palette === 1) { // GREY (Black Zero, White Max)
-                        // Normalizing spin magnitude (0..bits) -> 0..1
-                        const t = Math.abs(spin) / bits;
-                        const val = Math.floor(t * 255);
-                        data[i] = val; data[i + 1] = val; data[i + 2] = val;
-                    }
-                    else if (palette === 2) { // MIX (Black Zero, Red+, Blue-)
-                        // "Mix between voltage and greyscale" -> 
-                        // Voltage behavior (Red/Blue split) but Greyscale brightness (Black at zero)
-                        if (spin === 0) {
-                            data[i] = 0; data[i + 1] = 0; data[i + 2] = 0;
-                        } else if (spin > 0) {
-                            // Red
-                            const t = spin / bits;
-                            const val = Math.floor(t * 255);
-                            data[i] = val; data[i + 1] = 0; data[i + 2] = 0;
-                        } else {
-                            // Blue
-                            const t = Math.abs(spin) / bits;
-                            const val = Math.floor(t * 255);
-                            data[i] = 0; data[i + 1] = 0; data[i + 2] = val;
-                        }
-                    }
-
-                    data[i + 3] = 255;
+                
+                // Normalize gradient based on metric range
+                let maxPossibleDiff;
+                if (palette === 'parity') {
+                    maxPossibleDiff = 1 * sqrt2; // max diff is 1, weight is sqrt2
+                } else if (palette === 'hamming') {
+                    maxPossibleDiff = 1 * sqrt2; // metric is 0-1, max diff is 1
+                } else {
+                    maxPossibleDiff = 2 * sqrt2; // voltage is -1 to 1, max diff is 2
                 }
+                gradient = Math.min(1, maxWeightedDiff / maxPossibleDiff);
             }
-
-            ctx.putImageData(imgData, 0, 0);
-
-            debugDiv.textContent = `${Math.floor(state.x)}, ${Math.floor(state.y)} | ${state.zoom.toFixed(2)}x`;
-            // Sync Zoom Slider
-            zoomSlider.value = Math.log2(state.zoom);
+            
+            const [r, g, b] = getPaletteColor(spin, bits, palette, gradient, edgeMode);
+            data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = 255;
         }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    const midX = isLarge ? BigInt(Math.floor(view.x + (w/2)/view.zoom)) : Math.floor(view.x + (w/2)/view.zoom);
+    const midY = isLarge ? BigInt(Math.floor(view.y + (h/2)/view.zoom)) : Math.floor(view.y + (h/2)/view.zoom);
+    document.getElementById('coordDisplay').innerText = `X: ${midX.toString()} Y: ${midY.toString()}`;
+    const scaleDesc = (1/view.zoom);
+    document.getElementById('absurdMeter').innerText = `Skala: 1px = ${scaleDesc < 0.01 ? scaleDesc.toExponential(2) : scaleDesc.toFixed(2)} jedn.`;
+}
 
-        function requestRender() {
-            if (!animationFrame) {
-                animationFrame = requestAnimationFrame(() => {
-                    render();
-                    animationFrame = null;
-                });
-            }
-        }
+document.getElementById('btnExport').onclick = () => {
+    const link = document.createElement('a');
+    link.download = `BWC_Logic_${currentMask}_${view.bits}bit.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+};
 
-        function doCenter() {
-            // Center View on the middle of the Map
-            const worldSize = Math.pow(2, state.bits);
+inspector.onclick = (e) => e.stopPropagation();
+viewport.onclick = (e) => {
+    if (isDragging) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const bits = view.bits, isLarge = bits > 31;
+    const wx = isLarge ? BigInt(Math.floor(view.x + mx / view.zoom)) : Math.floor(view.x + mx / view.zoom);
+    const wy = isLarge ? BigInt(Math.floor(view.y + my / view.zoom)) : Math.floor(view.y + my / view.zoom);
+    const res = applyLogicTurbo(wx, wy, currentMask, bits);
+    const pCount = isLarge ? popcntBig(res) : popcnt32(res);
+    const spin = pCount - (bits - pCount);
+    
+    // Convert to binary strings
+    const opBinary = currentMask.toString(2).padStart(4, '0');
+    
+    document.getElementById('inspA').innerText = wx.toString(2).padStart(bits, '0');
+    document.getElementById('inspOp').innerText = opBinary;
+    document.getElementById('inspB').innerText = wy.toString(2).padStart(bits, '0');
+    document.getElementById('inspResult').innerText = res.toString(2).padStart(bits, '0');
+    document.getElementById('inspVoltageSimple').innerText = (spin >= 0 ? '+' : '') + spin + 'V';
+    
+    document.getElementById('inspectorContent').style.display = 'block';
+};
 
-            // Target Zoom: Fit world with padding
-            const padding = 0.9;
-            const w = canvas.width;
-            const h = canvas.height;
-            const fitZoom = Math.min(w / worldSize, h / worldSize) * padding;
-            const z = fitZoom || 1;
+let isDragging = false, lastMouse = { x: 0, y: 0 };
+viewport.onmousedown = e => { isDragging = false; lastMouse = { x: e.clientX, y: e.clientY }; };
+viewport.onmousemove = e => {
+    if (e.buttons === 1 && (Math.abs(e.clientX - lastMouse.x) > 1 || Math.abs(e.clientY - lastMouse.y) > 1)) {
+        isDragging = true;
+        view.x -= (e.clientX - lastMouse.x) / view.zoom;
+        view.y -= (e.clientY - lastMouse.y) / view.zoom;
+        lastMouse = { x: e.clientX, y: e.clientY };
+        render();
+    }
+};
 
-            const cx = (worldSize / 2);
-            const cy = (worldSize / 2);
+viewport.onwheel = e => {
+    e.preventDefault();
+    const f = 1.25, delta = e.deltaY > 0 ? 1 / f : f;
+    const mX = view.x + e.clientX / view.zoom, mY = view.y + e.clientY / view.zoom;
+    view.zoom *= delta;
+    view.x = mX - e.clientX / view.zoom; view.y = mY - e.clientY / view.zoom;
+    zoomSlider.value = Math.log2(view.zoom).toFixed(2);
+    fitCheck.checked = false; // Zoom unchecks fit
+    render();
+};
 
-            const vx = cx - (w / (2 * z));
-            const vy = cy - (h / (2 * z));
+fitCheck.onchange = () => {
+    if (fitCheck.checked) {
+        applyFit();
+    }
+};
 
-            state.x = vx;
-            state.y = vy;
-            state.zoom = z;
-            requestRender();
-        }
+document.getElementById('edgeCheck').onchange = render;
 
-        // --- CONTROLS ---
-        function init() {
-            // Populate OP Select
-            const opSelect = document.getElementById('opSelect');
-            OP_CODES.forEach(o => {
-                const opt = document.createElement('option');
-                opt.value = o.id;
-                opt.textContent = o.name;
-                if (o.id === state.op) opt.selected = true;
-                opSelect.appendChild(opt);
-            });
+zoomSlider.oninput = () => {
+    const val = parseFloat(zoomSlider.value);
+    const newZoom = Math.pow(2, val);
+    const mX = view.x + (canvas.width / 2) / view.zoom, mY = view.y + (canvas.height / 2) / view.zoom;
+    view.zoom = newZoom;
+    view.x = mX - (canvas.width / 2) / view.zoom; view.y = mY - (canvas.height / 2) / view.zoom;
+    fitCheck.checked = false; // Zoom slider unchecks fit
+    render();
+};
 
-            opSelect.addEventListener('change', e => {
-                state.op = parseInt(e.target.value);
-                requestRender();
-            });
+document.getElementById('bitsSlider').oninput = e => { 
+    const val = parseInt(e.target.value);
+    view.bits = val;
+    document.getElementById('bitsDisplay').innerText = val;
+    zoomSlider.min = (Math.log2(window.innerWidth) - view.bits - 1).toFixed(2);
+    if (fitCheck.checked) {
+        applyFit();
+    } else {
+        render();
+    }
+};
 
-            // Bits
-            const bitsRange = document.getElementById('bitsRange');
-            const bitsInput = document.getElementById('bitsInput');
+document.querySelectorAll('input[name="palette"]').forEach(radio => {
+    radio.onchange = render;
+});
 
-            const updateBits = (val) => {
-                state.bits = parseInt(val);
-                bitsRange.value = val;
-                bitsInput.value = val;
-                doCenter(); // Re-center on bits change? Often useful.
-            };
-
-            bitsRange.addEventListener('input', e => updateBits(e.target.value));
-            bitsInput.addEventListener('change', e => updateBits(e.target.value));
-
-            // Palette
-            const palSelect = document.getElementById('paletteSelect');
-            palSelect.addEventListener('change', e => {
-                state.palette = parseInt(e.target.value);
-                requestRender();
-            });
-
-            // Zoom Slider
-            const zSlider = document.getElementById('zoomSlider');
-            zSlider.addEventListener('input', e => {
-                const val = parseFloat(e.target.value);
-                // Logarithmic zoom: 2^val
-                const newZoom = Math.pow(2, val);
-
-                // Zoom around center of view
-                const w = canvas.width;
-                const h = canvas.height;
-                const cx = state.x + (w / 2) / state.zoom;
-                const cy = state.y + (h / 2) / state.zoom;
-
-                state.zoom = newZoom;
-                state.x = cx - (w / 2) / newZoom;
-                state.y = cy - (h / 2) / newZoom;
-
-                requestRender();
-            });
-
-            // Center
-            document.getElementById('btnCenter').addEventListener('click', doCenter);
-
-            // --- INTERACTION ---
-            let isDragging = false;
-            let lastX = 0, lastY = 0;
-
-            canvas.addEventListener('mousedown', e => {
-                isDragging = true;
-                lastX = e.clientX;
-                lastY = e.clientY;
-                canvas.setPointerCapture(e.pointerId);
-            });
-
-            window.addEventListener('mouseup', () => {
-                isDragging = false;
-            });
-
-            canvas.addEventListener('mousemove', e => {
-                if (isDragging) {
-                    const dx = e.clientX - lastX;
-                    const dy = e.clientY - lastY;
-
-                    state.x -= dx / state.zoom;
-                    state.y -= dy / state.zoom;
-
-                    lastX = e.clientX;
-                    lastY = e.clientY;
-                    requestRender();
-                }
-            });
-
-            canvas.addEventListener('wheel', e => {
-                e.preventDefault();
-                const rect = canvas.getBoundingClientRect();
-                const mouseX = e.clientX - rect.left;
-                const mouseY = e.clientY - rect.top;
-
-                // Zoom logic
-                const f = 1.1;
-                const delta = e.deltaY > 0 ? 1 / f : f;
-
-                const worldX = state.x + (mouseX / state.zoom);
-                const worldY = state.y + (mouseY / state.zoom);
-
-                state.zoom = Math.max(0.0001, Math.min(1000, state.zoom * delta));
-
-                state.x = worldX - (mouseX / state.zoom);
-                state.y = worldY - (mouseY / state.zoom);
-
-                requestRender();
-            }, { passive: false });
-
-            // Resize
-            window.addEventListener('resize', () => {
-                resize();
-                // We don't center on resize, just preserve view
-                requestRender();
-            });
-
-            // Init Size & Center
-            setTimeout(() => {
-                resize();
-                doCenter(); // Center by default
-            }, 10);
-        }
-
-        function resize() {
-            const vp = document.getElementById('viewport');
-            canvas.width = vp.clientWidth;
-            canvas.height = vp.clientHeight;
-            requestRender();
-        }
-
-        init();
-
-    </script>
+window.onresize = resize;
+resize();
+updateLogicUI();
+// Apply fit on startup since checkbox is checked by default
+if (fitCheck.checked) {
+    applyFit();
+}
+</script>
 </body>
-
 </html>
