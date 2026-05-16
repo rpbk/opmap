@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
-<title>OPMAP v6 — Canvas + SN1E shell</title>
+<title>OPMAP v7 — WebGPU Atlas</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 :root { --bg: #f5f5f4; }
@@ -13,70 +13,37 @@ canvas { position: absolute; top: 0; left: 0; display: block; }
 #opmapCanvas { z-index: 0; cursor: grab; }
 #opmapCanvas:active { cursor: grabbing; }
 #uiCanvas { z-index: 1; pointer-events: auto; }
+#errBanner { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); background: #ef4444; color: white; padding: 16px 24px; border-radius: 8px; z-index: 10; font-size: 14px; max-width: 600px; display: none; }
 </style>
 </head>
 <body>
 <canvas id="opmapCanvas"></canvas>
 <canvas id="uiCanvas"></canvas>
+<div id="errBanner"></div>
 <script>
 'use strict';
 
 // ════════════════════════════════════════════════════════════════════
-// UI_COLORS — design tokens (light theme, matching SN1E paper aesthetic)
+// DESIGN TOKENS
 // ════════════════════════════════════════════════════════════════════
 const UI_COLORS = {
-  ink:         '#111111',
-  paper:       'rgba(255, 255, 255, 0.96)',
-  paperSolid:  '#ffffff',
-  line:        'rgba(0, 0, 0, 0.08)',
-  lineStrong:  'rgba(0, 0, 0, 0.2)',
-  text:        '#111111',
-  dim:         'rgba(0, 0, 0, 0.5)',
-  dimSoft:     'rgba(0, 0, 0, 0.25)',
-  hover:       'rgba(0, 0, 0, 0.04)',
-  block:       'rgba(0, 0, 0, 0.03)',
-  blockHover:  'rgba(0, 0, 0, 0.08)',
-  white:       '#ffffff',
-  yesBg:       '#111111',
-  noBg:        'rgba(0, 0, 0, 0.05)',
-  barBg:       'rgba(0, 0, 0, 0.06)',
-  sliderFill:    '#111111',
-  sliderFillHov: '#333333',
-  sliderFillAct: '#000000',
-  negative:    '#ef4444',
-  positive:    '#0a7d3e',
-  accentAmber: '#fbbf24',
-  accentBlue:  '#76B6FF',
-  accentRose:  '#FF265C',
+  ink: '#111111', paper: 'rgba(255, 255, 255, 0.96)', paperSolid: '#ffffff',
+  line: 'rgba(0, 0, 0, 0.08)', lineStrong: 'rgba(0, 0, 0, 0.2)',
+  text: '#111111', dim: 'rgba(0, 0, 0, 0.5)', dimSoft: 'rgba(0, 0, 0, 0.25)',
+  hover: 'rgba(0, 0, 0, 0.04)', block: 'rgba(0, 0, 0, 0.03)', blockHover: 'rgba(0, 0, 0, 0.08)',
+  white: '#ffffff', yesBg: '#111111', noBg: 'rgba(0, 0, 0, 0.05)',
+  barBg: 'rgba(0, 0, 0, 0.06)', sliderFill: '#111111', sliderFillHov: '#333333', sliderFillAct: '#000000',
+  negative: '#ef4444', positive: '#0a7d3e',
+  accentAmber: '#fbbf24', accentBlue: '#76B6FF', accentRose: '#FF265C', accentGreen: '#84cc16',
 };
-
-// ════════════════════════════════════════════════════════════════════
-// LAYOUT — single source of truth for sizing & spacing
-// ════════════════════════════════════════════════════════════════════
 const LAYOUT = {
-  winW:       360,
-  titleH:     32,
-  collapseW:  32,
-  closeW:     32,
-  borderR:    6,
-  btnR:       3,
-  padding:    8,
-  rowH:       26,
-  rowGap:     2,
-  labelW:     96,
-  valW:       56,
-  ctrlW:      184,
-  fontBold:   '500 ',
+  winW: 360, titleH: 32, collapseW: 32, closeW: 32,
+  borderR: 6, btnR: 3, padding: 8,
+  rowH: 26, rowGap: 2, labelW: 96, valW: 56, ctrlW: 184,
+  fontBold: '500 ',
 };
 
-// ════════════════════════════════════════════════════════════════════
-// Icons (from SN1E)
-// ════════════════════════════════════════════════════════════════════
-function _mkIcon(...ds){
-  const p = new Path2D();
-  for (const d of ds) p.addPath(new Path2D(d));
-  return p;
-}
+function _mkIcon(...ds) { const p = new Path2D(); for (const d of ds) p.addPath(new Path2D(d)); return p; }
 const ICONS = {
   chDown:  new Path2D('M9.29492 13.6529C9.42162 13.6529 11.1973 16.3136 14.0423 20.5983C15.5301 22.8391 16.4592 23.5681 16.9698 23.953C17.389 24.269 18.4384 22.685 20.0643 20.105C20.9934 18.4752 22.1337 16.1946 22.7845 14.8297C23.4353 13.4648 23.562 13.0847 23.6925 12.1172'),
   chRight: new Path2D('M11.0098 8.85156C11.2632 9.17023 12.7912 10.061 14.1724 11.1513C15.7542 12.4 17.529 13.263 19.2903 14.4465C19.8039 14.7916 20.2223 14.9293 20.4786 15.2163C20.7119 15.4776 18.2623 17.3461 14.9038 19.8091C13.5092 20.815 13.1233 21.0089 12.7404 21.1365C12.5474 21.2009 12.3574 21.2642 11.7776 21.3295'),
@@ -85,37 +52,27 @@ const ICONS = {
     'M22.0479 9.10547C21.1428 9.55573 19.3282 11.0702 16.8267 13.4921C15.0674 15.1955 14.1706 17.2829 13.3338 19.1044C12.8062 20.0117 12.1968 20.9259 11.5919 21.9083C11.2872 22.4404 10.987 23.0407 10.6777 24.5689'
   ),
 };
-function drawIcon(ctx, path, x, y, size=20, color='#000', srcSize=32) {
+function drawIcon(ctx, path, x, y, size = 20, color = '#000', srcSize = 32) {
   if (!path) return;
-  ctx.save();
-  ctx.translate(x, y);
+  ctx.save(); ctx.translate(x, y);
   const scale = size / srcSize;
   ctx.scale(scale, scale);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.4 / scale;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.stroke(path);
-  ctx.restore();
+  ctx.strokeStyle = color; ctx.lineWidth = 1.4 / scale;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.stroke(path); ctx.restore();
 }
-
-// ════════════════════════════════════════════════════════════════════
-// Input — global pointer state (consumed by LabUI each renderUI frame)
-// ════════════════════════════════════════════════════════════════════
 const Input = { x: -100, y: -100, isDown: false, clicked: false, wheelDelta: 0 };
-
 function readableOn(bg) {
   if (typeof bg !== 'string') return UI_COLORS.white;
   const m = bg.match(/^#([0-9a-fA-F]{6})$/);
   if (!m) return UI_COLORS.white;
   const h = m[1];
   const r = parseInt(h.slice(0,2), 16), g = parseInt(h.slice(2,4), 16), b = parseInt(h.slice(4,6), 16);
-  const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luma > 0.63 ? UI_COLORS.ink : UI_COLORS.white;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.63 ? UI_COLORS.ink : UI_COLORS.white;
 }
 
 // ════════════════════════════════════════════════════════════════════
-// LabUI — canvas IMGUI primitives (subset of SN1E for opmap needs)
+// LabUI — canvas IMGUI
 // ════════════════════════════════════════════════════════════════════
 class LabUI {
   constructor(ctx) {
@@ -129,24 +86,20 @@ class LabUI {
       text: UI_COLORS.text, dim: UI_COLORS.dim, acc: UI_COLORS.ink,
       accHov: 'rgba(0,0,0,0.82)', border: UI_COLORS.line, btnText: UI_COLORS.white,
     };
-    this.activeId = null;
-    this.frameToken = 0; this.y = 0; this._panelH = 0; this._isTopmost = false;
+    this.activeId = null; this.frameToken = 0; this.y = 0; this._panelH = 0; this._isTopmost = false;
   }
   setWindow(winX, winY, titleH, maxH, w) {
     this._winX = winX; this._winY = winY; this._titleH = titleH;
-    this._maxH = maxH ?? null;
-    if (w != null) this.totalW = w;
+    this._maxH = maxH ?? null; if (w != null) this.totalW = w;
   }
   get H(){ return this._maxH ?? this.ctx.canvas.height; }
   get W(){ return this.totalW; }
   beginFrame() {
-    this.y = 8;
-    this.frameToken++;
+    this.y = 8; this.frameToken++;
     const ctx = this.ctx;
     const contentY = this._winY + this._titleH;
     const panelH = Math.min(this._panelH + 8, this.H);
-    ctx.save();
-    ctx.translate(this._winX, contentY);
+    ctx.save(); ctx.translate(this._winX, contentY);
     ctx.fillStyle = this.T.panelBg;
     ctx.fillRect(0, 0, this.W, panelH);
   }
@@ -163,12 +116,10 @@ class LabUI {
   }
   header(title) {
     const ctx = this.ctx;
-    ctx.fillStyle = UI_COLORS.block;
-    ctx.fillRect(0, this.y, this.W, 22);
+    ctx.fillStyle = UI_COLORS.block; ctx.fillRect(0, this.y, this.W, 22);
     ctx.fillStyle = this.T.dim;
     ctx.font = 'bold 10px "Inter",system-ui,sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillText(title.toUpperCase(), this.p + 4, this.y + 14);
     this.y += 26;
   }
@@ -248,8 +199,7 @@ class LabUI {
       const active = vi === i;
       const hov = this.isHov(bx, this.y, bw, this.rowH);
       const rad = i === 0 ? [LAYOUT.btnR, 0, 0, LAYOUT.btnR]
-                 : i === n - 1 ? [0, LAYOUT.btnR, LAYOUT.btnR, 0]
-                 : 0;
+                 : i === n - 1 ? [0, LAYOUT.btnR, LAYOUT.btnR, 0] : 0;
       ctx.fillStyle = active ? UI_COLORS.blockHover : (hov ? UI_COLORS.block : 'transparent');
       ctx.beginPath(); ctx.roundRect(bx, this.y, bw, this.rowH, rad); ctx.fill();
       ctx.strokeStyle = active ? UI_COLORS.lineStrong : UI_COLORS.line;
@@ -283,20 +233,16 @@ class LabUI {
       ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = contentColor;
       ctx.font = '500 11px "Inter",system-ui,sans-serif';
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
       ctx.fillText(btn.label, bx + w/2, this.y + h/2 + 0.5);
-      ctx.textBaseline = 'alphabetic';
-      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
       if (hov && Input.clicked) clickedIdx = i;
       bx += w + gap;
     }
     this.y += h + gap + 4;
     return clickedIdx;
   }
-  // Truth-table programmer: 4 cells showing 0/1 for each AB combination.
-  // param = { get(): mask, set(newMask) }
-  truthTable(param) {
+  truthTable(param, accentColor) {
     const ctx = this.ctx;
     const { p, gap } = this;
     const mask = param.get();
@@ -304,21 +250,19 @@ class LabUI {
     const w = Math.floor((this.W - p*2 - gap*(n-1)) / n);
     const h = 44;
     let bx = p;
+    const accent = accentColor || UI_COLORS.accentAmber;
     for (let i = 0; i < n; i++) {
       const bit = (mask >> i) & 1;
       const hov = this.isHov(bx, this.y, w, h);
       const isOn = bit === 1;
-      ctx.fillStyle = isOn ? UI_COLORS.accentAmber : (hov ? UI_COLORS.blockHover : UI_COLORS.noBg);
+      ctx.fillStyle = isOn ? accent : (hov ? UI_COLORS.blockHover : UI_COLORS.noBg);
       ctx.beginPath(); ctx.roundRect(bx, this.y, w, h, LAYOUT.btnR); ctx.fill();
       ctx.strokeStyle = (isOn || hov) ? UI_COLORS.lineStrong : UI_COLORS.line;
       ctx.lineWidth = 1; ctx.stroke();
-      // big digit
       ctx.fillStyle = isOn ? '#1a1a1a' : this.T.dim;
       ctx.font = '700 18px "Inter",system-ui,sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(bit), bx + w/2, this.y + h/2 - 4);
-      // AB label
       ctx.fillStyle = isOn ? 'rgba(0,0,0,0.55)' : this.T.dim;
       ctx.font = '500 9px "Inter",system-ui,sans-serif';
       ctx.fillText(i.toString(2).padStart(2, '0'), bx + w/2, this.y + h - 7);
@@ -337,8 +281,7 @@ class LabUI {
     ctx.beginPath(); ctx.roundRect(x, y, w, h, LAYOUT.btnR); ctx.fill();
     ctx.fillStyle = this.T.btnText;
     ctx.font = '500 12px "Inter",system-ui,sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(label, x + w/2, y + h/2);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     this.y += h + 4;
@@ -347,17 +290,15 @@ class LabUI {
 }
 
 // ════════════════════════════════════════════════════════════════════
-// FloatWin — single panel with title bar, drag, collapse, close
+// FloatWin + winManager
 // ════════════════════════════════════════════════════════════════════
 class FloatWin {
   constructor({ id, x, y, title, color = UI_COLORS.ink, w, maxH = null, collapsed = false, content, headerVisible = true, visible = true, closable = true }) {
     this.id = id; this.x = x; this.y = y; this.title = title; this.color = color;
     this.collapsed = collapsed; this.visible = visible;
     this.headerVisible = headerVisible; this.closable = closable;
-    this.totalW = w ?? LAYOUT.winW; this.maxH = maxH;
-    this.content = content;
-    this._ui = new LabUI(uiCtx);
-    this._ui.totalW = this.totalW;
+    this.totalW = w ?? LAYOUT.winW; this.maxH = maxH; this.content = content;
+    this._ui = new LabUI(uiCtx); this._ui.totalW = this.totalW;
     this._isTopmost = false;
   }
   get W(){ return this.totalW; }
@@ -386,8 +327,7 @@ class FloatWin {
     const tc = readableOn(color);
     ctx.fillStyle = tc;
     ctx.font = '600 13px "Inter",system-ui,sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     ctx.fillText(title, x + LAYOUT.padding, y + h/2);
     ctx.textBaseline = 'alphabetic';
     const closeW = LAYOUT.closeW, collapseW = LAYOUT.collapseW;
@@ -397,8 +337,7 @@ class FloatWin {
     const closeHov = this.closable && this._isTopmost && Input.x >= closeX && Input.x <= closeX + closeW && Input.y >= y && Input.y <= y + h;
     if (collHov) { ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(collapseX, y, collapseW, h); }
     if (closeHov) { ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(closeX, y, closeW, h); }
-    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(collapseX, y+6); ctx.lineTo(collapseX, y+h-6); ctx.stroke();
     if (this.closable) { ctx.beginPath(); ctx.moveTo(closeX, y+6); ctx.lineTo(closeX, y+h-6); ctx.stroke(); }
     drawIcon(ctx, collapsed ? ICONS.chRight : ICONS.chDown, collapseX + (collapseW - 16)/2, y + (h - 16)/2, 16, tc);
@@ -430,14 +369,11 @@ class FloatWin {
   }
 }
 
-// ════════════════════════════════════════════════════════════════════
-// winManager — z-ordering, drag, hit-test for all windows
-// ════════════════════════════════════════════════════════════════════
 const winManager = {
   _wins: [], _drag: null,
-  add(win){ this._wins.push(win); return win; },
-  get(id){ return this._wins.find(w => w.id === id); },
-  bringToFront(id){
+  add(win) { this._wins.push(win); return win; },
+  get(id) { return this._wins.find(w => w.id === id); },
+  bringToFront(id) {
     const i = this._wins.findIndex(w => w.id === id);
     if (i >= 0 && i < this._wins.length - 1)
       this._wins.push(this._wins.splice(i, 1)[0]);
@@ -470,7 +406,7 @@ const winManager = {
 };
 
 // ════════════════════════════════════════════════════════════════════
-// Opmap math — verbatim from v5
+// Opmap CPU math (used by inspector only — render is on GPU)
 // ════════════════════════════════════════════════════════════════════
 const POPCNT16 = (() => {
   const t = new Uint8Array(65536);
@@ -481,33 +417,31 @@ const POPCNT16 = (() => {
   }
   return t;
 })();
-function popcnt32(n) {
-  return POPCNT16[n & 0xFFFF] + POPCNT16[(n >>> 16) & 0xFFFF];
-}
+function popcnt32(n) { return POPCNT16[n & 0xFFFF] + POPCNT16[(n >>> 16) & 0xFFFF]; }
 function popcntBig(n) {
   let c = 0;
   while (n > 0n) {
-    let lo = Number(n & 0xFFFFFFFFn);
+    const lo = Number(n & 0xFFFFFFFFn);
     c += POPCNT16[lo & 0xFFFF] + POPCNT16[(lo >>> 16) & 0xFFFF];
     n >>= 32n;
   }
   return c;
 }
-function applyLogicTurbo(a, b, mask, bits) {
+function applyLogicCPU(a, b, mask, bits) {
   const isBig = typeof a === 'bigint';
   if (!isBig) {
-    const bitMask = bits >= 32 ? 0xFFFFFFFF : ((1 << bits) - 1);
+    const bm = bits >= 32 ? 0xFFFFFFFF : ((1 << bits) - 1);
     let r = 0;
-    const na = (~a) & bitMask, nb = (~b) & bitMask;
+    const na = (~a) & bm, nb = (~b) & bm;
     if (mask & 1) r |= (na & nb);
     if (mask & 2) r |= (na & b);
     if (mask & 4) r |= (a & nb);
     if (mask & 8) r |= (a & b);
     return r >>> 0;
   } else {
-    const bitMask = (1n << BigInt(bits)) - 1n;
+    const bm = (1n << BigInt(bits)) - 1n;
     let r = 0n;
-    const na = (~a) & bitMask, nb = (~b) & bitMask;
+    const na = (~a) & bm, nb = (~b) & bm;
     if (mask & 1) r |= (na & nb);
     if (mask & 2) r |= (na & b);
     if (mask & 4) r |= (a & nb);
@@ -515,126 +449,512 @@ function applyLogicTurbo(a, b, mask, bits) {
     return r;
   }
 }
-function getLevelFromY_num(worldY, maxBits) {
-  if (worldY < 0) return null;
-  const level = Math.floor(Math.log2(worldY + 1));
+function grayToBinary(g, bits) {
+  if (typeof g === 'bigint') {
+    let n = g;
+    let shift = 1n;
+    while (shift < BigInt(bits)) { n ^= n >> shift; shift <<= 1n; }
+    return n;
+  }
+  let n = g;
+  n ^= n >>> 1; n ^= n >>> 2; n ^= n >>> 4; n ^= n >>> 8; n ^= n >>> 16;
+  return n >>> 0;
+}
+function getLevelFromY_num(wy, maxBits) {
+  if (wy < 0) return null;
+  const level = Math.floor(Math.log2(wy + 1));
   if (level > maxBits) return null;
   const levelStart = Math.pow(2, level) - 1;
   const levelSize = Math.pow(2, level);
-  return { level, levelStart, levelSize, localY: worldY - levelStart };
+  return { level, levelStart, levelSize, localY: wy - levelStart };
 }
-function getLevelFromY_big(worldY, maxBits) {
-  if (worldY < 0n) return null;
-  let n = worldY + 1n;
-  let bitLen = 0;
+function getLevelFromY_big(wy, maxBits) {
+  if (wy < 0n) return null;
+  let n = wy + 1n, bitLen = 0;
   while (n > 0n) { n >>= 1n; bitLen++; }
   const level = bitLen - 1;
   if (level > maxBits) return null;
   const levelStart = (1n << BigInt(level)) - 1n;
   const levelSize = 1n << BigInt(level);
-  return { level, levelStart, levelSize, localY: worldY - levelStart };
-}
-
-// Palette helpers
-function hslToRgb(h, s, l) {
-  h /= 360;
-  let r, g, b;
-  if (s === 0) { r = g = b = l; }
-  else {
-    const hue2rgb = (p, q, t) => {
-      if (t < 0) t += 1; if (t > 1) t -= 1;
-      if (t < 1/6) return p + (q - p) * 6 * t;
-      if (t < 1/2) return q;
-      if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
-      return p;
-    };
-    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-    const p = 2 * l - q;
-    r = hue2rgb(p, q, h + 1/3); g = hue2rgb(p, q, h); b = hue2rgb(p, q, h - 1/3);
-  }
-  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
-}
-function getMetricValue(spin, bits, palette) {
-  const popcount = (spin + bits) / 2;
-  switch (palette) {
-    case 'hamming': return popcount / bits;
-    case 'parity':  return (popcount % 2);
-    default:        return spin / bits;
-  }
-}
-function getPaletteColor(spin, bits, palette, gradient = 0, edgeMode = false) {
-  if (edgeMode) {
-    const intensity = Math.floor(gradient * 255);
-    return [intensity, intensity, intensity];
-  }
-  const a = Math.abs(spin) / bits;
-  switch (palette) {
-    case 'voltage': {
-      if (spin === 0) return [255, 255, 255];
-      return spin > 0 ? [255, 80 - a*80, 80 - a*80] : [80 - a*80, 80 - a*80, 255];
-    }
-    case 'grey': { const g = 255 - (a * 200); return [g, g, g]; }
-    case 'hamming': {
-      const pc = (spin + bits) / 2;
-      const norm = pc / bits;
-      const i = Math.floor(norm * 255);
-      return [i, i, i];
-    }
-    case 'parity': {
-      const pc = (spin + bits) / 2;
-      return pc % 2 === 1 ? [255, 255, 255] : [0, 0, 0];
-    }
-    case 'mix': {
-      const g = 255 - (a * 200);
-      const [rv, gv, bv] = spin > 0 ? [255, 80-a*80, 80-a*80] : [80-a*80, 80-a*80, 255];
-      return [(rv + g)/2, (gv + g)/2, (bv + g)/2];
-    }
-    case 'acid': {
-      const hue = (spin / bits * 0.5 + 0.5) * 360;
-      return hslToRgb(hue, 1, 0.5);
-    }
-    case 'quantum': {
-      const phase = (spin / bits) * Math.PI * 2;
-      return [
-        Math.floor(127.5 + 127.5 * Math.sin(phase)),
-        Math.floor(127.5 + 127.5 * Math.sin(phase + Math.PI * 2/3)),
-        Math.floor(127.5 + 127.5 * Math.sin(phase + Math.PI * 4/3)),
-      ];
-    }
-    default: {
-      if (spin === 0) return [255, 255, 255];
-      return spin > 0 ? [255, 80-a*80, 80-a*80] : [80-a*80, 80-a*80, 255];
-    }
-  }
-}
-function hypsometricColor(h) {
-  h = Math.max(0, Math.min(1, h));
-  let r, g, b;
-  if (h < 0.15) { const t = h/0.15; r = 12+t*28; g = 30+t*60; b = 70+t*90; }
-  else if (h < 0.30) { const t = (h-0.15)/0.15; r = 40+t*180; g = 90+t*110; b = 160-t*60; }
-  else if (h < 0.50) { const t = (h-0.30)/0.20; r = 220-t*130; g = 200-t*30; b = 100-t*40; }
-  else if (h < 0.70) { const t = (h-0.50)/0.20; r = 90+t*110; g = 170-t*50; b = 60+t*20; }
-  else if (h < 0.88) { const t = (h-0.70)/0.18; r = 200-t*60; g = 120+t*20; b = 80+t*60; }
-  else { const t = (h-0.88)/0.12; r = 140+t*115; g = 140+t*115; b = 140+t*115; }
-  return [r, g, b];
-}
-function terrainShade(gx, gy, slopeScale) {
-  const nx = -gx * slopeScale, ny = -gy * slopeScale, nz = 1;
-  const nLen = Math.sqrt(nx*nx + ny*ny + nz*nz);
-  const lLen = Math.sqrt(3);
-  const dot = (nx * -1 + ny * -1 + nz * 1) / (nLen * lLen);
-  return 0.35 + Math.max(0, dot) * 0.65;
+  return { level, levelStart, levelSize, localY: wy - levelStart };
 }
 
 // ════════════════════════════════════════════════════════════════════
-// Opmap state
+// WGSL SHADER
+// ════════════════════════════════════════════════════════════════════
+const WGSL_SHADER = `
+struct Uniforms {
+  view: vec4<f32>,           // x, y, zoom, pyramidHeight
+  resolution: vec4<f32>,     // w, h, dpr, _
+  bits_masks: vec4<u32>,     // bits, maskR, maskG, maskB
+  flags1: vec4<u32>,         // layoutMode, inputCoords, opMode, palette
+  flags2: vec4<u32>,         // outputProj, edgeMode, infiniteMode, superSample
+};
+@group(0) @binding(0) var<uniform> u: Uniforms;
+
+@vertex
+fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+  var pos = array<vec2<f32>, 3>(
+    vec2<f32>(-1.0, -1.0),
+    vec2<f32>( 3.0, -1.0),
+    vec2<f32>(-1.0,  3.0)
+  );
+  return vec4<f32>(pos[i], 0.0, 1.0);
+}
+
+// ── 64-bit emulation: vec2<u32> (x=lo, y=hi) ────────────────────────
+
+fn bitMask64(bits: u32) -> vec2<u32> {
+  if (bits == 0u) { return vec2<u32>(0u, 0u); }
+  if (bits >= 64u) { return vec2<u32>(0xFFFFFFFFu, 0xFFFFFFFFu); }
+  if (bits == 32u) { return vec2<u32>(0xFFFFFFFFu, 0u); }
+  if (bits < 32u) { return vec2<u32>((1u << bits) - 1u, 0u); }
+  let hi = bits - 32u;
+  return vec2<u32>(0xFFFFFFFFu, (1u << hi) - 1u);
+}
+
+fn applyLogic64(a: vec2<u32>, b: vec2<u32>, mask: u32, bm: vec2<u32>) -> vec2<u32> {
+  let na = vec2<u32>(~a.x, ~a.y) & bm;
+  let nb = vec2<u32>(~b.x, ~b.y) & bm;
+  var r = vec2<u32>(0u, 0u);
+  if ((mask & 1u) != 0u) { r = r | (na & nb); }
+  if ((mask & 2u) != 0u) { r = r | (na & b); }
+  if ((mask & 4u) != 0u) { r = r | (a & nb); }
+  if ((mask & 8u) != 0u) { r = r | (a & b); }
+  return r;
+}
+
+fn popcount64(x: vec2<u32>) -> u32 {
+  return countOneBits(x.x) + countOneBits(x.y);
+}
+
+fn shr64(x: vec2<u32>, n: u32) -> vec2<u32> {
+  if (n == 0u) { return x; }
+  if (n >= 64u) { return vec2<u32>(0u, 0u); }
+  if (n >= 32u) { return vec2<u32>(x.y >> (n - 32u), 0u); }
+  return vec2<u32>((x.x >> n) | (x.y << (32u - n)), x.y >> n);
+}
+
+fn grayToBinary64(g: vec2<u32>) -> vec2<u32> {
+  var n = g;
+  n = n ^ shr64(n, 1u);
+  n = n ^ shr64(n, 2u);
+  n = n ^ shr64(n, 4u);
+  n = n ^ shr64(n, 8u);
+  n = n ^ shr64(n, 16u);
+  n = n ^ shr64(n, 32u);
+  return n;
+}
+
+fn computeSpin(A: vec2<u32>, B: vec2<u32>, mask: u32, level: u32) -> i32 {
+  if (level == 0u) { return 0; }
+  let bm = bitMask64(level);
+  let r = applyLogic64(A, B, mask, bm);
+  let pc = i32(popcount64(r));
+  return pc - (i32(level) - pc);
+}
+
+// ── Pyramid level lookup from world Y ───────────────────────────────
+
+struct LevelInfo {
+  valid: u32,
+  level: u32,
+  localY: vec2<u32>,
+  levelStart: vec2<u32>,  // pos of level's first row in world Y
+  levelSize: vec2<u32>,   // 2^level (number of rows = cells per row)
+};
+
+fn floatToU64(v: f32) -> vec2<u32> {
+  if (v < 0.0) { return vec2<u32>(0u, 0u); }
+  if (v < 4294967296.0) { return vec2<u32>(u32(v), 0u); }
+  let hi = floor(v / 4294967296.0);
+  let lo = v - hi * 4294967296.0;
+  return vec2<u32>(u32(lo), u32(hi));
+}
+
+fn getLevelFromY(wyRaw: f32) -> LevelInfo {
+  var info: LevelInfo;
+  info.valid = 0u;
+  let maxBits = u.bits_masks.x;
+  let pyrH = u.view.w;
+  var wy = wyRaw;
+  if (u.flags2.z != 0u) {
+    // Infiniteland: mod by pyramidH
+    wy = wy - floor(wy / pyrH) * pyrH;
+  } else {
+    if (wy < 0.0 || wy >= pyrH) { return info; }
+  }
+  if (wy < 0.0) { return info; }
+  let level = u32(floor(log2(wy + 1.0)));
+  if (level > maxBits) { return info; }
+  let levelSizeF = pow(2.0, f32(level));
+  let levelStartF = levelSizeF - 1.0;
+  let localYF = wy - levelStartF;
+  info.valid = 1u;
+  info.level = level;
+  info.levelSize  = floatToU64(levelSizeF);
+  info.levelStart = floatToU64(levelStartF);
+  info.localY     = floatToU64(localYF);
+  return info;
+}
+
+// ── Compute localX from world X for a given level ───────────────────
+// Returns valid==0 if out of bounds (in non-infinite mode)
+struct LocalX {
+  valid: u32,
+  x: vec2<u32>,
+};
+
+fn getLocalX(wxRaw: f32, info: LevelInfo) -> LocalX {
+  var out: LocalX;
+  out.valid = 0u;
+  let layoutMode = u.flags1.x;
+  let maxBits = u.bits_masks.x;
+  
+  // levelLeft: for outward+diagonal-like, levelLeft = levelStart
+  // for pyramid (centered): levelLeft = (maxSize - levelSize) / 2
+  var lxF: f32;
+  if (layoutMode == 1u) {
+    // outward: same as diagonal, levelLeft = levelStart
+    let levelStartF = f32(info.levelStart.x) + f32(info.levelStart.y) * 4294967296.0;
+    lxF = wxRaw - levelStartF;
+  } else {
+    // pyramid: centered
+    let maxSizeF = pow(2.0, f32(maxBits));
+    let levelSizeF = f32(info.levelSize.x) + f32(info.levelSize.y) * 4294967296.0;
+    let levelLeftF = floor((maxSizeF - levelSizeF) / 2.0);
+    lxF = wxRaw - levelLeftF;
+  }
+  
+  let levelSizeF = f32(info.levelSize.x) + f32(info.levelSize.y) * 4294967296.0;
+  if (u.flags2.z != 0u) {
+    // Infinite: mod by levelSize
+    lxF = lxF - floor(lxF / levelSizeF) * levelSizeF;
+  } else {
+    if (lxF < 0.0 || lxF >= levelSizeF) { return out; }
+  }
+  out.valid = 1u;
+  out.x = floatToU64(lxF);
+  return out;
+}
+
+// ── Palette helpers ──────────────────────────────────────────────────
+
+fn hslToRgb(h: f32, s: f32, l: f32) -> vec3<f32> {
+  let c = (1.0 - abs(2.0 * l - 1.0)) * s;
+  let hp = h / 60.0;
+  let x = c * (1.0 - abs(hp - floor(hp / 2.0) * 2.0 - 1.0));
+  var rgb: vec3<f32>;
+  if (hp < 1.0)      { rgb = vec3<f32>(c, x, 0.0); }
+  else if (hp < 2.0) { rgb = vec3<f32>(x, c, 0.0); }
+  else if (hp < 3.0) { rgb = vec3<f32>(0.0, c, x); }
+  else if (hp < 4.0) { rgb = vec3<f32>(0.0, x, c); }
+  else if (hp < 5.0) { rgb = vec3<f32>(x, 0.0, c); }
+  else               { rgb = vec3<f32>(c, 0.0, x); }
+  return rgb + vec3<f32>(l - c/2.0);
+}
+
+fn hypsometric(h: f32) -> vec3<f32> {
+  let hc = clamp(h, 0.0, 1.0);
+  if (hc < 0.15) { let t = hc / 0.15; return vec3<f32>(12.0+t*28.0, 30.0+t*60.0, 70.0+t*90.0) / 255.0; }
+  if (hc < 0.30) { let t = (hc-0.15)/0.15; return vec3<f32>(40.0+t*180.0, 90.0+t*110.0, 160.0-t*60.0) / 255.0; }
+  if (hc < 0.50) { let t = (hc-0.30)/0.20; return vec3<f32>(220.0-t*130.0, 200.0-t*30.0, 100.0-t*40.0) / 255.0; }
+  if (hc < 0.70) { let t = (hc-0.50)/0.20; return vec3<f32>(90.0+t*110.0, 170.0-t*50.0, 60.0+t*20.0) / 255.0; }
+  if (hc < 0.88) { let t = (hc-0.70)/0.18; return vec3<f32>(200.0-t*60.0, 120.0+t*20.0, 80.0+t*60.0) / 255.0; }
+  let t = (hc-0.88)/0.12;
+  return vec3<f32>(140.0+t*115.0, 140.0+t*115.0, 140.0+t*115.0) / 255.0;
+}
+
+fn terrainShade(gx: f32, gy: f32, slopeScale: f32, strength: f32) -> f32 {
+  let nx = -gx * slopeScale;
+  let ny = -gy * slopeScale;
+  let nz = 1.0;
+  let nLen = sqrt(nx*nx + ny*ny + nz*nz);
+  let lLen = sqrt(3.0);
+  let dot_ = (nx * -1.0 + ny * -1.0 + nz * 1.0) / (nLen * lLen);
+  let ambient = mix(0.35, 0.18, strength);
+  let diffuse = mix(0.65, 0.82, strength);
+  return ambient + max(0.0, dot_) * diffuse;
+}
+
+// Palette: spin in [-bits, +bits] → color
+fn paletteColor(spin: i32, bits: u32, palette: u32) -> vec3<f32> {
+  let bitsF = f32(bits);
+  let spinF = f32(spin);
+  let a = abs(spinF) / bitsF;
+  
+  // 0=voltage, 1=grey, 2=hamming, 3=parity, 4=mix, 5=acid, 6=quantum, 7=terrain
+  if (palette == 0u) {
+    if (spin == 0) { return vec3<f32>(1.0); }
+    if (spin > 0) { return vec3<f32>(1.0, (80.0-a*80.0)/255.0, (80.0-a*80.0)/255.0); }
+    return vec3<f32>((80.0-a*80.0)/255.0, (80.0-a*80.0)/255.0, 1.0);
+  }
+  if (palette == 1u) {
+    let g = (255.0 - a*200.0) / 255.0;
+    return vec3<f32>(g);
+  }
+  if (palette == 2u) {
+    let pc = (spinF + bitsF) / 2.0;
+    let nrm = pc / bitsF;
+    return vec3<f32>(nrm);
+  }
+  if (palette == 3u) {
+    let pc = i32((spin + i32(bits)) / 2);
+    if ((pc % 2) == 1) { return vec3<f32>(1.0); }
+    return vec3<f32>(0.0);
+  }
+  if (palette == 4u) {
+    let g = (255.0 - a*200.0) / 255.0;
+    var rv: vec3<f32>;
+    if (spin > 0) { rv = vec3<f32>(1.0, (80.0-a*80.0)/255.0, (80.0-a*80.0)/255.0); }
+    else { rv = vec3<f32>((80.0-a*80.0)/255.0, (80.0-a*80.0)/255.0, 1.0); }
+    return (rv + vec3<f32>(g)) * 0.5;
+  }
+  if (palette == 5u) {
+    let hue = (spinF/bitsF * 0.5 + 0.5) * 360.0;
+    return hslToRgb(hue, 1.0, 0.5);
+  }
+  if (palette == 6u) {
+    let phase = (spinF / bitsF) * 6.28318530;
+    return vec3<f32>(
+      0.5 + 0.5 * sin(phase),
+      0.5 + 0.5 * sin(phase + 2.09439510),
+      0.5 + 0.5 * sin(phase + 4.18879020)
+    );
+  }
+  // palette 7 = terrain (handled separately, this shouldn't be reached)
+  return vec3<f32>(1.0, 0.0, 1.0);
+}
+
+// ── Sample once: compute color at given (wxRaw, wyRaw) ──────────────
+
+struct SampleResult {
+  valid: u32,
+  color: vec3<f32>,
+};
+
+// Compute terrain color (with shading) at this sample
+fn terrainSample(info: LevelInfo, lx: vec2<u32>, mask: u32) -> vec3<f32> {
+  let level = info.level;
+  if (level == 0u) {
+    return hypsometric(0.5);
+  }
+  
+  // Transform input coords (Gray code if enabled)
+  var A = lx;
+  var B = info.localY;
+  if (u.flags1.y == 1u) {
+    A = grayToBinary64(lx);
+    B = grayToBinary64(info.localY);
+  }
+  
+  let spin = computeSpin(A, B, mask, level);
+  let heightNorm = (f32(spin) + f32(level)) / (2.0 * f32(level));
+  let base = hypsometric(heightNorm);
+  
+  // Compute gradient via forward differences (small approximation)
+  let levelSize = f32(info.levelSize.x) + f32(info.levelSize.y) * 4294967296.0;
+  let infinite = u.flags2.z != 0u;
+  
+  // Forward neighbor in X
+  var lxR_lo: u32 = lx.x;
+  var lxR_hi: u32 = lx.y;
+  if (lxR_lo == 0xFFFFFFFFu) { lxR_lo = 0u; lxR_hi = lxR_hi + 1u; } else { lxR_lo = lxR_lo + 1u; }
+  if (!infinite) {
+    let lxRf = f32(lxR_lo) + f32(lxR_hi) * 4294967296.0;
+    if (lxRf >= levelSize) { lxR_lo = lx.x; lxR_hi = lx.y; } // clamp
+  } else {
+    // mod by levelSize via float
+    let lxRf = (f32(lxR_lo) + f32(lxR_hi) * 4294967296.0);
+    let wrapped = lxRf - floor(lxRf / levelSize) * levelSize;
+    lxR_lo = u32(wrapped - floor(wrapped / 4294967296.0) * 4294967296.0);
+    lxR_hi = u32(floor(wrapped / 4294967296.0));
+  }
+  var lyD_lo: u32 = info.localY.x;
+  var lyD_hi: u32 = info.localY.y;
+  if (lyD_lo == 0xFFFFFFFFu) { lyD_lo = 0u; lyD_hi = lyD_hi + 1u; } else { lyD_lo = lyD_lo + 1u; }
+  if (!infinite) {
+    let lyDf = f32(lyD_lo) + f32(lyD_hi) * 4294967296.0;
+    if (lyDf >= levelSize) { lyD_lo = info.localY.x; lyD_hi = info.localY.y; }
+  } else {
+    let lyDf = (f32(lyD_lo) + f32(lyD_hi) * 4294967296.0);
+    let wrapped = lyDf - floor(lyDf / levelSize) * levelSize;
+    lyD_lo = u32(wrapped - floor(wrapped / 4294967296.0) * 4294967296.0);
+    lyD_hi = u32(floor(wrapped / 4294967296.0));
+  }
+  
+  var AR = vec2<u32>(lxR_lo, lxR_hi);
+  var BR = info.localY;
+  var AD = lx;
+  var BD = vec2<u32>(lyD_lo, lyD_hi);
+  if (u.flags1.y == 1u) {
+    AR = grayToBinary64(AR);
+    BR = grayToBinary64(BR);
+    AD = grayToBinary64(AD);
+    BD = grayToBinary64(BD);
+  }
+  
+  let spinR = computeSpin(AR, BR, mask, level);
+  let spinD = computeSpin(AD, BD, mask, level);
+  let gx = f32(spinR - spin);
+  let gy = f32(spinD - spin);
+  
+  // Stronger lighting in 3D-heightmap output mode
+  let is3D = u.flags2.x == 1u;
+  let strength = select(0.0, 1.0, is3D);
+  let slopeScale = mix(3.0 / f32(level), 5.0 / f32(level), strength);
+  let shade = terrainShade(gx, gy, slopeScale, strength);
+  
+  return base * shade;
+}
+
+// Returns the color at a single (wx, wy) sample point
+fn sampleOnce(wxRaw: f32, wyRaw: f32) -> SampleResult {
+  var res: SampleResult;
+  res.valid = 0u;
+  res.color = vec3<f32>(0.016, 0.016, 0.031);
+  
+  let layoutMode = u.flags1.x;
+  var wx = wxRaw;
+  var wy = wyRaw;
+  // Outward: mirror
+  if (layoutMode == 1u) {
+    wx = abs(wx);
+    wy = abs(wy);
+  }
+  
+  let info = getLevelFromY(wy);
+  if (info.valid == 0u) { return res; }
+  let lx = getLocalX(wx, info);
+  if (lx.valid == 0u) { return res; }
+  
+  res.valid = 1u;
+  
+  let opMode = u.flags1.z;
+  let palette = u.flags1.w;
+  let is3D = u.flags2.x == 1u;
+  
+  // 3D heightmap mode forces terrain palette
+  if (is3D || palette == 7u) {
+    if (opMode == 1u) {
+      // RGB triple in terrain mode: per-channel height shaded
+      let cR = terrainSample(info, lx.x, u.bits_masks.y);
+      let cG = terrainSample(info, lx.x, u.bits_masks.z);
+      let cB = terrainSample(info, lx.x, u.bits_masks.w);
+      // Use luminance of each as channel value
+      res.color = vec3<f32>(
+        dot(cR, vec3<f32>(0.299, 0.587, 0.114)),
+        dot(cG, vec3<f32>(0.299, 0.587, 0.114)),
+        dot(cB, vec3<f32>(0.299, 0.587, 0.114))
+      );
+    } else {
+      res.color = terrainSample(info, lx.x, u.bits_masks.y);
+    }
+    return res;
+  }
+  
+  // Standard palette path
+  let level = info.level;
+  let bitsForColor = select(level, 1u, level == 0u);
+  
+  // Transform input coords
+  var A = lx.x;
+  var B = info.localY;
+  if (u.flags1.y == 1u) {
+    A = grayToBinary64(lx.x);
+    B = grayToBinary64(info.localY);
+  }
+  
+  if (opMode == 1u) {
+    // RGB triple
+    let spinR = computeSpin(A, B, u.bits_masks.y, level);
+    let spinG = computeSpin(A, B, u.bits_masks.z, level);
+    let spinB = computeSpin(A, B, u.bits_masks.w, level);
+    let bf = f32(bitsForColor);
+    res.color = vec3<f32>(
+      (f32(spinR) + bf) / (2.0 * bf),
+      (f32(spinG) + bf) / (2.0 * bf),
+      (f32(spinB) + bf) / (2.0 * bf)
+    );
+  } else {
+    let spin = computeSpin(A, B, u.bits_masks.y, level);
+    res.color = paletteColor(spin, bitsForColor, palette);
+  }
+  
+  // Edge mode: detect spin gradient with neighbors → contour
+  if (u.flags2.y == 1u && level > 0u) {
+    // Simple 4-neighbor max diff
+    let levelSize = f32(info.levelSize.x) + f32(info.levelSize.y) * 4294967296.0;
+    let infinite = u.flags2.z != 0u;
+    // Just check x+1 and y+1 for cheap edge
+    var lxR_lo: u32 = lx.x.x; var lxR_hi: u32 = lx.x.y;
+    if (lxR_lo == 0xFFFFFFFFu) { lxR_lo = 0u; lxR_hi = lxR_hi + 1u; } else { lxR_lo = lxR_lo + 1u; }
+    let lxRf = f32(lxR_lo) + f32(lxR_hi) * 4294967296.0;
+    if (lxRf < levelSize || infinite) {
+      var ARe = vec2<u32>(lxR_lo, lxR_hi);
+      var BRe = info.localY;
+      if (u.flags1.y == 1u) { ARe = grayToBinary64(ARe); BRe = grayToBinary64(BRe); }
+      let spinRe = computeSpin(ARe, BRe, u.bits_masks.y, level);
+      let spin0 = computeSpin(A, B, u.bits_masks.y, level);
+      let d = abs(spinRe - spin0);
+      let edgeStrength = clamp(f32(d) / (f32(level) * 0.5), 0.0, 1.0);
+      res.color = res.color * (1.0 - edgeStrength * 0.7);
+    }
+  }
+  
+  return res;
+}
+
+// ── Main fragment ───────────────────────────────────────────────────
+
+@fragment
+fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+  let px = pos.x;
+  let py = pos.y;
+  let invZoom = 1.0 / u.view.z;
+  
+  let ss = u.flags2.w;
+  var color = vec3<f32>(0.0);
+  
+  if (ss <= 1u) {
+    let wx = u.view.x + px * invZoom;
+    let wy = u.view.y + py * invZoom;
+    color = sampleOnce(wx, wy).color;
+  } else {
+    // 4× supersampling (2x2 grid)
+    let offsets = array<vec2<f32>, 4>(
+      vec2<f32>(-0.25, -0.25),
+      vec2<f32>( 0.25, -0.25),
+      vec2<f32>(-0.25,  0.25),
+      vec2<f32>( 0.25,  0.25)
+    );
+    for (var i = 0; i < 4; i = i + 1) {
+      let wx = u.view.x + (px + offsets[i].x) * invZoom;
+      let wy = u.view.y + (py + offsets[i].y) * invZoom;
+      color = color + sampleOnce(wx, wy).color;
+    }
+    color = color / 4.0;
+  }
+  
+  return vec4<f32>(color, 1.0);
+}
+`;
+
+// ════════════════════════════════════════════════════════════════════
+// State
 // ════════════════════════════════════════════════════════════════════
 const view = { x: 0, y: 0, zoom: 0.1, bits: 8 };
-let currentMask = 6; // XOR
-let layoutMode = 'pyramid';
-let paletteMode = 'voltage';
-let edgeMode = false;
-let infiniteMode = false;
+let maskR = 6;   // single mode uses this
+let maskG = 8;   // (and these for RGB triple)
+let maskB = 14;
+let layoutMode = 0;   // 0=pyramid, 1=outward
+let inputCoords = 0;  // 0=cartesian, 1=gray
+let opMode = 0;       // 0=single, 1=rgbTriple
+let outputProj = 0;   // 0=color, 1=heightmap3D
+let paletteMode = 0;  // 0=voltage, 1=grey, ..., 7=terrain
+let edgeMode = 0;
+let infiniteMode = 0;
+let superSample = 0;  // 0=1×, 1=4×
 let fitMode = true;
 let zoomLog = -2;
 
@@ -642,209 +962,142 @@ let inspectorData = null;
 let readout = { level: '-', x: '-', y: '-', scale: '-' };
 
 const OP_NAMES = ['FALSE','NOR','¬A∧B','¬A','A∧¬B','¬B','XOR','NAND','AND','XNOR','B','A→B','A','B→A','OR','TRUE'];
-const ALIAS = { 0:'0',1:'NOR',2:'¬A·B',3:'¬A',4:'A·¬B',5:'¬B',6:'XOR',7:'NAND',8:'AND',9:'XNOR',10:'B',11:'A→B',12:'A',13:'B→A',14:'OR',15:'1' };
+const ALIAS = { 0:'FALSE', 1:'NOR', 2:'¬A·B', 3:'¬A', 4:'A·¬B', 5:'¬B', 6:'XOR', 7:'NAND', 8:'AND', 9:'XNOR', 10:'B', 11:'A→B', 12:'A', 13:'B→A', 14:'OR', 15:'TRUE' };
+const PALETTE_NAMES = ['voltage', 'grey', 'hamming', 'parity', 'mix', 'acid', 'quantum', 'terrain'];
 
 const opmapCanvas = document.getElementById('opmapCanvas');
 const uiCanvas = document.getElementById('uiCanvas');
-const opCtx = opmapCanvas.getContext('2d', { alpha: false });
+const errBanner = document.getElementById('errBanner');
 const uiCtx = uiCanvas.getContext('2d', { alpha: true });
 
 // ════════════════════════════════════════════════════════════════════
-// Render — pyramid / diagonal / outward, optional Infiniteland, terrain
-// (from v5, ported to use opCtx and the new state vars)
+// WebGPU pipeline
 // ════════════════════════════════════════════════════════════════════
-function render() {
-  const w = opmapCanvas.width, h = opmapCanvas.height;
-  if (w === 0 || h === 0) return;
-  const imgData = opCtx.createImageData(w, h);
-  const data = imgData.data;
-  const palette = paletteMode;
-  const layout = layoutMode;
-  const maxBits = view.bits;
-  const invZoom = 1 / view.zoom;
-  const infinite = infiniteMode;
+let gpu = {
+  device: null,
+  context: null,
+  format: null,
+  pipeline: null,
+  uniformBuffer: null,
+  bindGroup: null,
+  uniformData: null,
+  ready: false,
+};
 
-  const useBigInt = maxBits > 30;
-  const maxSize_num = Math.pow(2, maxBits);
-  const maxSize_big = useBigInt ? (1n << BigInt(maxBits)) : 0n;
-  const pyramidH_num = Math.pow(2, maxBits + 1) - 1;
-  const pyramidH_big = useBigInt ? ((1n << BigInt(maxBits + 1)) - 1n) : 0n;
-
-  for (let py = 0; py < h; py++) {
-    const wy_raw = view.y + py * invZoom;
-    let info;
-    if (useBigInt) {
-      let wyBig = BigInt(Math.floor(wy_raw));
-      if (layout === 'outward' && wyBig < 0n) wyBig = -wyBig;
-      if (infinite) {
-        wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
-        info = getLevelFromY_big(wyBig, maxBits);
-      } else {
-        info = (wyBig >= 0n && wyBig < pyramidH_big) ? getLevelFromY_big(wyBig, maxBits) : null;
-      }
-    } else {
-      let wy = Math.floor(wy_raw);
-      if (layout === 'outward' && wy < 0) wy = -wy;
-      if (infinite) {
-        wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
-        info = getLevelFromY_num(wy, maxBits);
-      } else {
-        info = (wy >= 0 && wy < pyramidH_num) ? getLevelFromY_num(wy, maxBits) : null;
-      }
-    }
-
-    let levelLeft_num = 0, levelLeft_big = 0n, levelSize_num = 0, levelSize_big = 0n, level = -1;
-    if (info) {
-      level = info.level;
-      if (useBigInt) {
-        levelSize_big = info.levelSize;
-        if (layout === 'outward' || layout === 'diagonal') levelLeft_big = info.levelStart;
-        else levelLeft_big = (maxSize_big - levelSize_big) / 2n;
-      } else {
-        levelSize_num = info.levelSize;
-        if (layout === 'outward' || layout === 'diagonal') levelLeft_num = info.levelStart;
-        else levelLeft_num = Math.floor((maxSize_num - levelSize_num) / 2);
-      }
-    }
-
-    for (let px = 0; px < w; px++) {
-      const i = (py * w + px) * 4;
-      if (!info) { data[i]=4; data[i+1]=4; data[i+2]=8; data[i+3]=255; continue; }
-      const wx_raw = view.x + px * invZoom;
-      let localX_valid, localX_num = 0, localX_big = 0n;
-      if (useBigInt) {
-        let wxBig = BigInt(Math.floor(wx_raw));
-        if (layout === 'outward' && wxBig < 0n) wxBig = -wxBig;
-        let lx = wxBig - levelLeft_big;
-        if (infinite) { lx = ((lx % levelSize_big) + levelSize_big) % levelSize_big; localX_big = lx; localX_valid = true; }
-        else { localX_big = lx; localX_valid = (lx >= 0n && lx < levelSize_big); }
-      } else {
-        let wx = Math.floor(wx_raw);
-        if (layout === 'outward' && wx < 0) wx = -wx;
-        let lx = wx - levelLeft_num;
-        if (infinite) { lx = ((lx % levelSize_num) + levelSize_num) % levelSize_num; localX_num = lx; localX_valid = true; }
-        else { localX_num = lx; localX_valid = (lx >= 0 && lx < levelSize_num); }
-      }
-      if (!localX_valid) { data[i]=4; data[i+1]=4; data[i+2]=8; data[i+3]=255; continue; }
-
-      let spin;
-      if (level === 0) {
-        spin = 0;
-      } else if (level <= 31) {
-        const lx = useBigInt ? Number(localX_big) : localX_num;
-        const ly = useBigInt ? Number(info.localY) : info.localY;
-        const res = applyLogicTurbo(lx, ly, currentMask, level);
-        const pCount = popcnt32(res);
-        spin = pCount - (level - pCount);
-      } else {
-        const lx = useBigInt ? localX_big : BigInt(localX_num);
-        const ly = useBigInt ? info.localY : BigInt(info.localY);
-        const res = applyLogicTurbo(lx, ly, currentMask, level);
-        const pCount = popcntBig(res);
-        spin = pCount - (level - pCount);
-      }
-      const bitsForColor = level === 0 ? 1 : level;
-
-      // Terrain path
-      if (palette === 'terrain') {
-        let baseR, baseG, baseB, shade = 1;
-        if (level === 0) {
-          [baseR, baseG, baseB] = hypsometricColor(0.5);
-        } else if (level <= 31) {
-          const lx = useBigInt ? Number(localX_big) : localX_num;
-          const ly = useBigInt ? Number(info.localY) : info.localY;
-          const ls = level <= 30 ? levelSize_num : Number(levelSize_big);
-          const wrapN = (v) => infinite ? (((v % ls) + ls) % ls) : Math.max(0, Math.min(ls - 1, v));
-          const lxR = wrapN(lx + 1), lyD = wrapN(ly + 1);
-          const resR = applyLogicTurbo(lxR, ly, currentMask, level);
-          const pcR = popcnt32(resR);
-          const spinR = pcR - (level - pcR);
-          const resD = applyLogicTurbo(lx, lyD, currentMask, level);
-          const pcD = popcnt32(resD);
-          const spinD = pcD - (level - pcD);
-          const gx = spinR - spin;
-          const gy = spinD - spin;
-          const heightNorm = (spin + level) / (2 * level);
-          [baseR, baseG, baseB] = hypsometricColor(heightNorm);
-          shade = terrainShade(gx, gy, 3/level);
-        } else {
-          const heightNorm = (spin + level) / (2 * level);
-          [baseR, baseG, baseB] = hypsometricColor(heightNorm);
-        }
-        let r = baseR * shade, g = baseG * shade, b = baseB * shade;
-        if (edgeMode && level > 0 && level <= 31) {
-          const lx = useBigInt ? Number(localX_big) : localX_num;
-          const ly = useBigInt ? Number(info.localY) : info.localY;
-          const ls = level <= 30 ? levelSize_num : Number(levelSize_big);
-          const wrapN = (v) => infinite ? (((v % ls) + ls) % ls) : Math.max(0, Math.min(ls - 1, v));
-          const sN = (() => { const r = applyLogicTurbo(lx, wrapN(ly - 1), currentMask, level); const pc = popcnt32(r); return pc - (level - pc); })();
-          const sS = (() => { const r = applyLogicTurbo(lx, wrapN(ly + 1), currentMask, level); const pc = popcnt32(r); return pc - (level - pc); })();
-          const sW = (() => { const r = applyLogicTurbo(wrapN(lx - 1), ly, currentMask, level); const pc = popcnt32(r); return pc - (level - pc); })();
-          const sE = (() => { const r = applyLogicTurbo(wrapN(lx + 1), ly, currentMask, level); const pc = popcnt32(r); return pc - (level - pc); })();
-          const maxDiff = Math.max(Math.abs(spin - sN), Math.abs(spin - sS), Math.abs(spin - sW), Math.abs(spin - sE));
-          const edgeStrength = Math.min(1, maxDiff / (level * 0.5));
-          const contour = 1 - edgeStrength * 0.7;
-          r *= contour; g *= contour; b *= contour;
-        }
-        data[i] = Math.min(255, Math.floor(r));
-        data[i+1] = Math.min(255, Math.floor(g));
-        data[i+2] = Math.min(255, Math.floor(b));
-        data[i+3] = 255;
-        continue;
-      }
-
-      let gradient = 0;
-      if (edgeMode && level > 0 && level <= 31) {
-        const currentMetric = getMetricValue(spin, bitsForColor, palette);
-        const sqrt2 = Math.sqrt(2);
-        const lx = useBigInt ? Number(localX_big) : localX_num;
-        const ly = useBigInt ? Number(info.localY) : info.localY;
-        const ls = level <= 30 ? levelSize_num : Number(levelSize_big);
-        const wrapN = (v) => infinite ? (((v % ls) + ls) % ls) : v;
-        const inBounds = (v) => infinite ? true : (v >= 0 && v < ls);
-        const neighbors = [
-          [lx, ly-1, sqrt2], [lx, ly+1, sqrt2], [lx-1, ly, sqrt2], [lx+1, ly, sqrt2],
-          [lx-1, ly-1, 1], [lx+1, ly-1, 1], [lx-1, ly+1, 1], [lx+1, ly+1, 1],
-        ];
-        let maxWeightedDiff = 0;
-        for (const [nx, ny, weight] of neighbors) {
-          if (inBounds(nx) && inBounds(ny)) {
-            const nxe = wrapN(nx), nye = wrapN(ny);
-            const nRes = applyLogicTurbo(nxe, nye, currentMask, level);
-            const nCount = popcnt32(nRes);
-            const nSpin = nCount - (level - nCount);
-            const nMetric = getMetricValue(nSpin, bitsForColor, palette);
-            const wd = Math.abs(currentMetric - nMetric) * weight;
-            if (wd > maxWeightedDiff) maxWeightedDiff = wd;
-          }
-        }
-        let maxPossibleDiff;
-        if (palette === 'parity') maxPossibleDiff = 1 * sqrt2;
-        else if (palette === 'hamming') maxPossibleDiff = 1 * sqrt2;
-        else maxPossibleDiff = 2 * sqrt2;
-        gradient = Math.min(1, maxWeightedDiff / maxPossibleDiff);
-      }
-
-      const [r, g, b] = getPaletteColor(spin, bitsForColor, palette, gradient, edgeMode);
-      data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = 255;
-    }
+async function initGPU() {
+  if (!navigator.gpu) {
+    errBanner.textContent = 'WebGPU is not supported in this browser. Try Chrome/Edge 113+ or Firefox Nightly.';
+    errBanner.style.display = 'block';
+    return false;
   }
-  opCtx.putImageData(imgData, 0, 0);
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) throw new Error('No GPU adapter');
+    const device = await adapter.requestDevice();
+    const context = opmapCanvas.getContext('webgpu');
+    const format = navigator.gpu.getPreferredCanvasFormat();
+    context.configure({ device, format, alphaMode: 'opaque' });
+    
+    const module = device.createShaderModule({ code: WGSL_SHADER });
+    
+    // Uniform buffer: 5 vec4s = 80 bytes, round up to 256 for safety
+    const UNIFORM_SIZE = 96;
+    const uniformBuffer = device.createBuffer({
+      size: UNIFORM_SIZE,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    const uniformData = new ArrayBuffer(UNIFORM_SIZE);
+    
+    const bindGroupLayout = device.createBindGroupLayout({
+      entries: [{
+        binding: 0,
+        visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.VERTEX,
+        buffer: { type: 'uniform' },
+      }],
+    });
+    const bindGroup = device.createBindGroup({
+      layout: bindGroupLayout,
+      entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
+    });
+    
+    const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [bindGroupLayout] });
+    const pipeline = device.createRenderPipeline({
+      layout: pipelineLayout,
+      vertex:   { module, entryPoint: 'vs' },
+      fragment: { module, entryPoint: 'fs', targets: [{ format }] },
+      primitive: { topology: 'triangle-list' },
+    });
+    
+    gpu = { device, context, format, pipeline, uniformBuffer, bindGroup, uniformData, ready: true };
+    return true;
+  } catch (e) {
+    console.error('WebGPU init failed:', e);
+    errBanner.textContent = 'WebGPU init failed: ' + e.message;
+    errBanner.style.display = 'block';
+    return false;
+  }
+}
 
-  // Update readout
+function packUniforms() {
+  const buf = gpu.uniformData;
+  const f = new Float32Array(buf);
+  const u = new Uint32Array(buf);
+  const maxBits = view.bits;
+  const pyramidH = Math.pow(2, maxBits + 1) - 1;
+  
+  // vec4 view: x, y, zoom, pyramidH
+  f[0] = view.x; f[1] = view.y; f[2] = view.zoom; f[3] = pyramidH;
+  // vec4 resolution: w, h, dpr, _
+  f[4] = opmapCanvas.width; f[5] = opmapCanvas.height; f[6] = 1; f[7] = 0;
+  // vec4 bits_masks: bits, maskR, maskG, maskB
+  u[8] = maxBits; u[9] = maskR; u[10] = maskG; u[11] = maskB;
+  // vec4 flags1: layoutMode, inputCoords, opMode, palette
+  u[12] = layoutMode; u[13] = inputCoords; u[14] = opMode; u[15] = paletteMode;
+  // vec4 flags2: outputProj, edgeMode, infiniteMode, superSample
+  u[16] = outputProj; u[17] = edgeMode; u[18] = infiniteMode;
+  u[19] = superSample === 1 ? 4 : 1;
+}
+
+function render() {
+  if (!gpu.ready) return;
+  packUniforms();
+  gpu.device.queue.writeBuffer(gpu.uniformBuffer, 0, gpu.uniformData);
+  const encoder = gpu.device.createCommandEncoder();
+  const pass = encoder.beginRenderPass({
+    colorAttachments: [{
+      view: gpu.context.getCurrentTexture().createView(),
+      loadOp: 'clear',
+      clearValue: { r: 0, g: 0, b: 0, a: 1 },
+      storeOp: 'store',
+    }],
+  });
+  pass.setPipeline(gpu.pipeline);
+  pass.setBindGroup(0, gpu.bindGroup);
+  pass.draw(3);
+  pass.end();
+  gpu.device.queue.submit([encoder.finish()]);
+  updateReadout();
+}
+
+function updateReadout() {
+  const w = opmapCanvas.width, h = opmapCanvas.height;
   const midX_raw = view.x + (w / 2) / view.zoom;
   const midY_raw = view.y + (h / 2) / view.zoom;
+  const maxBits = view.bits;
+  const useBigInt = maxBits > 30;
+  const pyramidH_num = Math.pow(2, maxBits + 1) - 1;
   let midLevel = -1;
   if (useBigInt) {
+    const pyramidH_big = (1n << BigInt(maxBits + 1)) - 1n;
     let wyBig = BigInt(Math.floor(midY_raw));
-    if (layoutMode === 'outward' && wyBig < 0n) wyBig = -wyBig;
-    if (infinite) wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
+    if (layoutMode === 1 && wyBig < 0n) wyBig = -wyBig;
+    if (infiniteMode) wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
     const mi = getLevelFromY_big(wyBig, maxBits);
     if (mi) midLevel = mi.level;
   } else {
     let wy = Math.floor(midY_raw);
-    if (layoutMode === 'outward' && wy < 0) wy = -wy;
-    if (infinite) wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
+    if (layoutMode === 1 && wy < 0) wy = -wy;
+    if (infiniteMode) wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
     const mi = getLevelFromY_num(wy, maxBits);
     if (mi) midLevel = mi.level;
   }
@@ -857,13 +1110,10 @@ function render() {
 
 function applyFit() {
   const maxBits = view.bits;
-  const layout = layoutMode;
-  let worldW, worldH, centerX, centerY;
   const pyrH = Math.pow(2, maxBits + 1) - 1;
-  if (layout === 'outward') {
+  let worldW, worldH, centerX, centerY;
+  if (layoutMode === 1) {
     worldW = 2 * pyrH; worldH = 2 * pyrH; centerX = 0; centerY = 0;
-  } else if (layout === 'diagonal') {
-    worldW = pyrH; worldH = pyrH; centerX = pyrH / 2; centerY = pyrH / 2;
   } else {
     worldW = Math.pow(2, maxBits); worldH = pyrH; centerX = worldW / 2; centerY = worldH / 2;
   }
@@ -877,7 +1127,7 @@ function applyFit() {
 }
 
 // ════════════════════════════════════════════════════════════════════
-// Click → inspector data
+// Inspector — CPU-side, supports BigInt
 // ════════════════════════════════════════════════════════════════════
 function inspectAt(mx, my) {
   const maxBits = view.bits;
@@ -890,20 +1140,20 @@ function inspectAt(mx, my) {
   let info, wrapped = false;
   if (useBigInt) {
     let wyBig = BigInt(Math.floor(wy_raw));
-    if (layoutMode === 'outward' && wyBig < 0n) { wyBig = -wyBig; }
-    const originalOutOfRange = wyBig < 0n || wyBig >= pyramidH_big;
-    if (infiniteMode && originalOutOfRange) wrapped = true;
+    if (layoutMode === 1 && wyBig < 0n) wyBig = -wyBig;
+    const orig = wyBig < 0n || wyBig >= pyramidH_big;
+    if (infiniteMode && orig) wrapped = true;
     if (infiniteMode) wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
     info = (infiniteMode || (wyBig >= 0n && wyBig < pyramidH_big)) ? getLevelFromY_big(wyBig, maxBits) : null;
   } else {
     let wy = Math.floor(wy_raw);
-    if (layoutMode === 'outward' && wy < 0) { wy = -wy; }
-    const originalOutOfRange = wy < 0 || wy >= pyramidH_num;
-    if (infiniteMode && originalOutOfRange) wrapped = true;
+    if (layoutMode === 1 && wy < 0) wy = -wy;
+    const orig = wy < 0 || wy >= pyramidH_num;
+    if (infiniteMode && orig) wrapped = true;
     if (infiniteMode) wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
     info = (infiniteMode || (wy >= 0 && wy < pyramidH_num)) ? getLevelFromY_num(wy, maxBits) : null;
   }
-  if (!info) { return null; }
+  if (!info) return null;
 
   const level = info.level;
   const maxSize_num = Math.pow(2, maxBits);
@@ -911,72 +1161,74 @@ function inspectAt(mx, my) {
   let localX, localY, outOfRange = false;
   if (useBigInt) {
     let wxBig = BigInt(Math.floor(wx_raw));
-    if (layoutMode === 'outward' && wxBig < 0n) wxBig = -wxBig;
-    const levelLeft = (layoutMode === 'diagonal' || layoutMode === 'outward')
-      ? info.levelStart : ((maxSize_big - info.levelSize) / 2n);
+    if (layoutMode === 1 && wxBig < 0n) wxBig = -wxBig;
+    const levelLeft = layoutMode === 1 ? info.levelStart : ((maxSize_big - info.levelSize) / 2n);
     let lx = wxBig - levelLeft;
-    if (infiniteMode) { lx = ((lx % info.levelSize) + info.levelSize) % info.levelSize; }
+    if (infiniteMode) lx = ((lx % info.levelSize) + info.levelSize) % info.levelSize;
     else if (lx < 0n || lx >= info.levelSize) outOfRange = true;
     localX = lx; localY = info.localY;
   } else {
     let wx = Math.floor(wx_raw);
-    if (layoutMode === 'outward' && wx < 0) wx = -wx;
-    const levelLeft = (layoutMode === 'diagonal' || layoutMode === 'outward')
-      ? info.levelStart : Math.floor((maxSize_num - info.levelSize) / 2);
+    if (layoutMode === 1 && wx < 0) wx = -wx;
+    const levelLeft = layoutMode === 1 ? info.levelStart : Math.floor((maxSize_num - info.levelSize) / 2);
     let lx = wx - levelLeft;
-    if (infiniteMode) { lx = ((lx % info.levelSize) + info.levelSize) % info.levelSize; }
+    if (infiniteMode) lx = ((lx % info.levelSize) + info.levelSize) % info.levelSize;
     else if (lx < 0 || lx >= info.levelSize) outOfRange = true;
     localX = lx; localY = info.localY;
   }
   if (outOfRange) return null;
 
+  // Apply input coords transform (Gray decode if active)
+  let A = localX, B = localY;
+  if (inputCoords === 1 && level > 0) {
+    A = grayToBinary(A, level);
+    B = grayToBinary(B, level);
+  }
+
+  const usedMask = opMode === 1 ? maskR : maskR;
+  
   let res, spin;
   if (level === 0) { res = 0; spin = 0; }
   else if (level <= 31) {
-    const lx = typeof localX === 'bigint' ? Number(localX) : localX;
-    const ly = typeof localY === 'bigint' ? Number(localY) : localY;
-    res = applyLogicTurbo(lx, ly, currentMask, level);
+    const a32 = typeof A === 'bigint' ? Number(A) : A;
+    const b32 = typeof B === 'bigint' ? Number(B) : B;
+    res = applyLogicCPU(a32, b32, usedMask, level);
     const pc = popcnt32(res);
     spin = pc - (level - pc);
   } else {
-    const lx = typeof localX === 'bigint' ? localX : BigInt(localX);
-    const ly = typeof localY === 'bigint' ? localY : BigInt(localY);
-    res = applyLogicTurbo(lx, ly, currentMask, level);
+    const aBig = typeof A === 'bigint' ? A : BigInt(A);
+    const bBig = typeof B === 'bigint' ? B : BigInt(B);
+    res = applyLogicCPU(aBig, bBig, usedMask, level);
     const pc = popcntBig(res);
     spin = pc - (level - pc);
   }
 
-  const opBinary = currentMask.toString(2).padStart(4, '0');
   return {
     level, wrapped, spin,
-    aStr: level === 0 ? '∅' : localX.toString(2).padStart(level, '0'),
-    bStr: level === 0 ? '∅' : localY.toString(2).padStart(level, '0'),
-    opBinary,
+    aStr: level === 0 ? '∅' : A.toString(2).padStart(level, '0'),
+    bStr: level === 0 ? '∅' : B.toString(2).padStart(level, '0'),
+    localXStr: level === 0 ? '∅' : localX.toString(2).padStart(level, '0'),
+    localYStr: level === 0 ? '∅' : localY.toString(2).padStart(level, '0'),
+    opBinary: usedMask.toString(2).padStart(4, '0'),
     resStr: level === 0 ? '∅' : res.toString(2).padStart(level, '0'),
     spinStr: (spin >= 0 ? '+' : '') + spin + 'V',
+    inputCoords,
   };
 }
 
 // ════════════════════════════════════════════════════════════════════
-// UI render — clears uiCanvas and draws all windows
+// UI render
 // ════════════════════════════════════════════════════════════════════
-function renderUI() {
-  winManager.render(uiCtx);
-}
+function renderUI() { winManager.render(uiCtx); }
 
-// ════════════════════════════════════════════════════════════════════
-// Window setup
-// ════════════════════════════════════════════════════════════════════
 function setupWindows() {
-  // CONTROLS
   const controls = new FloatWin({
-    id: 'controls',
-    x: 16, y: 16,
-    title: 'OPMAP — Atlas seed',
+    id: 'controls', x: 16, y: 16,
+    title: 'OPMAP v7 — Atlas',
     color: UI_COLORS.accentAmber,
     w: 360, closable: false,
     content: (ui) => {
-      ui.header('Depth & Zoom');
+      ui.header('depth & zoom');
       ui.row('bits', { label: 'Głębia', type: 'number', min: 0, max: 64, step: 1,
         get: () => view.bits, set: v => { view.bits = Math.round(v); fitMode ? applyFit() : render(); } });
       ui.row('zoom', { label: 'Zoom', type: 'number', min: -20, max: 8, step: 0.01,
@@ -986,78 +1238,106 @@ function setupWindows() {
       ui.row('fit', { label: 'Fit', type: 'switch', opts: ['off', 'on'],
         get: () => fitMode ? 1 : 0, set: v => { fitMode = v === 1; if (fitMode) applyFit(); } });
 
-      ui.header('Layout');
-      const layouts = ['pyramid', 'diagonal', 'outward'];
-      const lIdx = layouts.indexOf(layoutMode);
-      const lc = ui.buttonGroup(layouts.map((n, i) => ({
-        label: n.charAt(0).toUpperCase() + n.slice(1),
-        active: lIdx === i,
-        activeColor: UI_COLORS.accentAmber,
-      })));
-      if (lc >= 0) { layoutMode = layouts[lc]; fitMode ? applyFit() : render(); }
+      ui.header('layout');
+      const lc = ui.buttonGroup([
+        { label: 'Pyramid', active: layoutMode === 0, activeColor: UI_COLORS.accentAmber },
+        { label: 'Outward', active: layoutMode === 1, activeColor: UI_COLORS.accentAmber },
+      ]);
+      if (lc >= 0) { layoutMode = lc; fitMode ? applyFit() : render(); }
 
-      ui.header('Palette');
-      const p1 = ['voltage', 'grey', 'hamming', 'parity'];
-      const p2 = ['mix', 'acid', 'quantum', 'terrain'];
-      const p1Idx = p1.indexOf(paletteMode);
-      const p2Idx = p2.indexOf(paletteMode);
+      ui.header('input coords');
+      const ic = ui.buttonGroup([
+        { label: 'Cartesian', active: inputCoords === 0, activeColor: UI_COLORS.accentBlue },
+        { label: 'Gray code', active: inputCoords === 1, activeColor: UI_COLORS.accentBlue },
+      ]);
+      if (ic >= 0) { inputCoords = ic; render(); }
+
+      ui.header('palette');
+      const palettes1 = ['voltage', 'grey', 'hamming', 'parity'];
+      const palettes2 = ['mix', 'acid', 'quantum', 'terrain'];
       const labels1 = ['Volt', 'Grey', 'Hamm', 'Pari'];
       const labels2 = ['Mix', 'Acid', 'Quan', 'Terra'];
-      const pc1 = ui.buttonGroup(p1.map((n, i) => ({ label: labels1[i], active: p1Idx === i })));
-      if (pc1 >= 0) { paletteMode = p1[pc1]; render(); }
-      const pc2 = ui.buttonGroup(p2.map((n, i) => ({ label: labels2[i], active: p2Idx === i })));
-      if (pc2 >= 0) { paletteMode = p2[pc2]; render(); }
+      const pc1 = ui.buttonGroup(palettes1.map((n, i) => ({ label: labels1[i], active: paletteMode === i })));
+      if (pc1 >= 0) { paletteMode = pc1; render(); }
+      const pc2 = ui.buttonGroup(palettes2.map((n, i) => ({ label: labels2[i], active: paletteMode === i + 4 })));
+      if (pc2 >= 0) { paletteMode = pc2 + 4; render(); }
 
-      ui.header('Filters');
+      ui.header('filters');
       ui.row('edge', { label: 'Edge', type: 'switch', opts: ['off', 'on'],
-        get: () => edgeMode ? 1 : 0, set: v => { edgeMode = v === 1; render(); } });
+        get: () => edgeMode, set: v => { edgeMode = v; render(); } });
       ui.row('inf', { label: 'Infiniteland', type: 'switch', opts: ['off', 'on'],
-        get: () => infiniteMode ? 1 : 0, set: v => { infiniteMode = v === 1; render(); } });
+        get: () => infiniteMode, set: v => { infiniteMode = v; render(); } });
 
-      ui.header('Truth Table f(A,B)');
-      ui.truthTable({ get: () => currentMask, set: v => { currentMask = v; render(); } });
-      ui.display('Operation', ALIAS[currentMask] || OP_NAMES[currentMask], UI_COLORS.ink);
+      ui.header('rendering');
+      ui.row('output', { label: 'Output', type: 'switch', opts: ['2D Color', '3D Terrain'],
+        get: () => outputProj, set: v => { outputProj = v; render(); } });
+      ui.row('ss', { label: 'Supersample', type: 'switch', opts: ['1×', '4×'],
+        get: () => superSample, set: v => { superSample = v; render(); } });
 
-      ui.header('Export');
+      ui.header('operation');
+      ui.row('opmode', { label: 'Mode', type: 'switch', opts: ['Single', 'RGB triple'],
+        get: () => opMode, set: v => { opMode = v; render(); } });
+      
+      if (opMode === 0) {
+        ui.truthTable({ get: () => maskR, set: v => { maskR = v; render(); } }, UI_COLORS.accentAmber);
+        ui.display('Operation', ALIAS[maskR] || OP_NAMES[maskR], UI_COLORS.ink);
+      } else {
+        ui.display('Channel R', ALIAS[maskR] || OP_NAMES[maskR], '#ef4444');
+        ui.truthTable({ get: () => maskR, set: v => { maskR = v; render(); } }, '#ef4444');
+        ui.display('Channel G', ALIAS[maskG] || OP_NAMES[maskG], '#0a7d3e');
+        ui.truthTable({ get: () => maskG, set: v => { maskG = v; render(); } }, '#22c55e');
+        ui.display('Channel B', ALIAS[maskB] || OP_NAMES[maskB], '#2563eb');
+        ui.truthTable({ get: () => maskB, set: v => { maskB = v; render(); } }, '#3b82f6');
+      }
+
+      ui.header('export');
       if (ui.bigButton('Export PNG')) {
-        const link = document.createElement('a');
-        link.download = `OPMAP_${currentMask}_${view.bits}bit_${layoutMode}.png`;
-        link.href = opmapCanvas.toDataURL('image/png');
-        link.click();
+        // Force a render then capture
+        render();
+        // Wait a frame for GPU to complete
+        requestAnimationFrame(() => {
+          const link = document.createElement('a');
+          const tag = opMode === 1 ? `RGB-${maskR}-${maskG}-${maskB}` : String(maskR);
+          link.download = `OPMAP_${tag}_${view.bits}b_${layoutMode === 0 ? 'pyr' : 'out'}.png`;
+          link.href = opmapCanvas.toDataURL('image/png');
+          link.click();
+        });
       }
     }
   });
   winManager.add(controls);
 
-  // STATUS (no header, bottom-left)
   const status = new FloatWin({
     id: 'status', x: 16, y: 0,
     title: '', headerVisible: false, w: 320, closable: false,
     content: (ui) => {
-      ui.display('OPMAP', 'v6 · Atlas seed', UI_COLORS.accentAmber);
+      ui.display('OPMAP', 'v7 · WebGPU', UI_COLORS.accentAmber);
       ui.display('Level', readout.level);
       ui.display('Position', `${readout.x} : ${readout.y}`);
       ui.display('Scale', `1px = ${readout.scale} jedn.`);
+      ui.display('Coords', inputCoords === 0 ? 'Cartesian' : 'Gray', UI_COLORS.accentBlue);
     }
   });
   winManager.add(status);
 
-  // INSPECTOR (right side, initially hidden)
   const inspector = new FloatWin({
-    id: 'inspector',
-    x: 16, y: 16,
+    id: 'inspector', x: 16, y: 16,
     title: 'Inspector',
     color: UI_COLORS.accentBlue,
     w: 360, visible: false,
     content: (ui) => {
-      if (!inspectorData) {
-        ui.display('', 'Click a pixel');
-        return;
-      }
+      if (!inspectorData) { ui.display('', 'Click a pixel'); return; }
       ui.header(`Level ${inspectorData.level} · ${inspectorData.level}-bit${inspectorData.wrapped ? ' · ∞' : ''}`);
-      ui.display('A', inspectorData.aStr);
+      if (inspectorData.inputCoords === 1) {
+        ui.display('xy (gray)', inspectorData.localXStr);
+        ui.display('  (gray)', inspectorData.localYStr);
+        ui.display('A (binary)', inspectorData.aStr);
+        ui.display('B (binary)', inspectorData.bStr);
+      } else {
+        ui.display('A', inspectorData.aStr);
+        ui.display('B', inspectorData.bStr);
+      }
       ui.display('op', inspectorData.opBinary);
-      ui.display('B', inspectorData.bStr);
       ui.display('f(A,B)', inspectorData.resStr);
       const sp = inspectorData.spin;
       ui.display('Voltage', inspectorData.spinStr, sp > 0 ? UI_COLORS.negative : (sp < 0 ? '#2563eb' : UI_COLORS.text));
@@ -1067,7 +1347,7 @@ function setupWindows() {
 }
 
 // ════════════════════════════════════════════════════════════════════
-// Pointer / wheel events
+// Events
 // ════════════════════════════════════════════════════════════════════
 let panState = null;
 function updateInput(e) {
@@ -1079,40 +1359,31 @@ uiCanvas.addEventListener('pointermove', (e) => {
   updateInput(e);
   if (winManager._drag) {
     winManager.onPointerMove(Input.x, Input.y);
-    renderUI();
-    return;
+    renderUI(); return;
   }
   if (panState) {
     const dx = Input.x - panState.lastX;
     const dy = Input.y - panState.lastY;
-    view.x -= dx / view.zoom;
-    view.y -= dy / view.zoom;
-    panState.lastX = Input.x;
-    panState.lastY = Input.y;
+    view.x -= dx / view.zoom; view.y -= dy / view.zoom;
+    panState.lastX = Input.x; panState.lastY = Input.y;
     if (fitMode) fitMode = false;
-    render();
-    renderUI();
-    return;
+    render(); renderUI(); return;
   }
   renderUI();
 });
 uiCanvas.addEventListener('pointerdown', (e) => {
   updateInput(e);
   uiCanvas.setPointerCapture(e.pointerId);
-  Input.isDown = true;
-  Input.clicked = true;
+  Input.isDown = true; Input.clicked = true;
   const consumed = winManager.onPointerDown(Input.x, Input.y);
   renderUI();
   Input.clicked = false;
-  if (!consumed) {
-    panState = { lastX: Input.x, lastY: Input.y, startX: Input.x, startY: Input.y };
-  }
+  if (!consumed) panState = { lastX: Input.x, lastY: Input.y, startX: Input.x, startY: Input.y };
 });
 uiCanvas.addEventListener('pointerup', (e) => {
   updateInput(e);
   uiCanvas.releasePointerCapture?.(e.pointerId);
-  Input.isDown = false;
-  Input.clicked = false;
+  Input.isDown = false; Input.clicked = false;
   winManager.onPointerUp();
   if (panState) {
     const dx = Math.abs(Input.x - panState.startX);
@@ -1123,7 +1394,6 @@ uiCanvas.addEventListener('pointerup', (e) => {
         inspectorData = data;
         const insp = winManager.get('inspector');
         insp.visible = true;
-        // Place top-right, but only first time
         if (insp._everPlaced !== true) {
           insp.x = window.innerWidth - 360 - 16;
           insp.y = 16;
@@ -1149,41 +1419,39 @@ uiCanvas.addEventListener('wheel', (e) => {
   view.y = beforeY - Input.y / view.zoom;
   zoomLog = Math.log2(view.zoom);
   fitMode = false;
-  render();
-  renderUI();
+  render(); renderUI();
 }, { passive: false });
 
-// ════════════════════════════════════════════════════════════════════
-// Resize
-// ════════════════════════════════════════════════════════════════════
 function resize() {
   opmapCanvas.width = window.innerWidth;
   opmapCanvas.height = window.innerHeight;
   uiCanvas.width = window.innerWidth;
   uiCanvas.height = window.innerHeight;
-  if (fitMode) applyFit();
-  else render();
-  // First UI pass to compute _panelH for all windows
+  if (fitMode) applyFit(); else render();
   renderUI();
-  // Now anchor status to bottom-left using its real measured height
   const status = winManager.get('status');
-  if (status && !status._userMoved) {
-    status.y = window.innerHeight - status.visibleH - 16;
-  }
-  // Second UI pass with corrected position
+  if (status) status.y = window.innerHeight - status.visibleH - 16;
   renderUI();
 }
 window.addEventListener('resize', resize);
 
 // ════════════════════════════════════════════════════════════════════
-// Init
+// Boot
 // ════════════════════════════════════════════════════════════════════
-setupWindows();
-resize();
-// Status panel needs an initial render pass to know its height before we can position it correctly
-renderUI();
-const status = winManager.get('status');
-if (status) { status.y = window.innerHeight - status.visibleH - 16; renderUI(); }
+(async () => {
+  setupWindows();
+  const ok = await initGPU();
+  if (!ok) {
+    // Show UI even if GPU fails
+    opmapCanvas.width = window.innerWidth;
+    opmapCanvas.height = window.innerHeight;
+    uiCanvas.width = window.innerWidth;
+    uiCanvas.height = window.innerHeight;
+    renderUI();
+    return;
+  }
+  resize();
+})();
 </script>
 </body>
 </html>
