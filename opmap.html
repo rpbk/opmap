@@ -221,7 +221,7 @@
 <header>
   <div class="control-group">
     <label>Głębia:</label>
-    <input type="range" id="bitsSlider" min="0" max="32" step="1" value="8">
+    <input type="range" id="bitsSlider" min="0" max="64" step="1" value="8">
     <span id="bitsDisplay" style="font-family: monospace; color: #fbbf24; min-width: 25px;">8</span>
   </div>
 
@@ -271,7 +271,20 @@
   </div>
 
   <div class="control-group">
+    <label>Layout:</label>
+    <div class="palette-radio-group">
+        <label><input type="radio" name="layout" value="pyramid" checked> Pyramid</label>
+        <label><input type="radio" name="layout" value="diagonal"> Diagonal</label>
+        <label><input type="radio" name="layout" value="outward"> Outward</label>
+    </div>
+  </div>
+
+  <div class="control-group">
     <label><input type="checkbox" id="edgeCheck"> Edge</label>
+  </div>
+
+  <div class="control-group">
+    <label><input type="checkbox" id="infiniteCheck"> Infiniteland</label>
   </div>
 
   <button id="btnExport" class="success">Eksport</button>
@@ -504,15 +517,33 @@ function resize() {
 
 function applyFit() {
     const maxBits = view.bits;
-    // Pyramid: width = 2^maxBits (size of largest level), height = sum of all levels = 2^(maxBits+1) - 1
-    const worldW = Math.pow(2, maxBits);
-    const worldH = Math.pow(2, maxBits + 1) - 1;
+    const layout = document.querySelector('input[name="layout"]:checked').value;
+    let worldW, worldH, centerX, centerY;
+    const pyrH = Math.pow(2, maxBits + 1) - 1;
+    if (layout === 'outward') {
+        // Mirrored around origin: |x| in [0, pyrH), |y| in [0, pyrH)
+        // Total extent = 2 * pyrH each axis, centered at (0, 0)
+        worldW = 2 * pyrH;
+        worldH = 2 * pyrH;
+        centerX = 0;
+        centerY = 0;
+    } else if (layout === 'diagonal') {
+        worldW = pyrH;
+        worldH = pyrH;
+        centerX = pyrH / 2;
+        centerY = pyrH / 2;
+    } else {
+        // pyramid
+        worldW = Math.pow(2, maxBits);
+        worldH = pyrH;
+        centerX = worldW / 2;
+        centerY = worldH / 2;
+    }
     const winW = window.innerWidth;
     const winH = window.innerHeight - 60;
     view.zoom = Math.min(winW / worldW, winH / worldH);
-    // Center pyramid horizontally, place top of pyramid at top of view
-    view.x = (worldW / 2) - (winW / (2 * view.zoom));
-    view.y = (worldH / 2) - (winH / (2 * view.zoom));
+    view.x = centerX - (winW / (2 * view.zoom));
+    view.y = centerY - (winH / (2 * view.zoom));
     zoomSlider.value = Math.log2(view.zoom).toFixed(2);
     render();
 }
@@ -548,9 +579,11 @@ function render() {
     const imgData = ctx.createImageData(w, h);
     const data = imgData.data;
     const palette = document.querySelector('input[name="palette"]:checked').value;
+    const layout = document.querySelector('input[name="layout"]:checked').value;
     const maxBits = view.bits;
     const invZoom = 1 / view.zoom;
     const edgeMode = document.getElementById('edgeCheck').checked;
+    const infinite = document.getElementById('infiniteCheck').checked;
 
     // Use BigInt when pyramid dimensions exceed safe-int range. maxBits+1 > 52 -> BigInt.
     const useBigInt = maxBits > 30;
@@ -563,23 +596,44 @@ function render() {
         const wy_raw = view.y + py * invZoom;
         let info;
         if (useBigInt) {
-            const wyBig = BigInt(Math.floor(wy_raw));
-            info = (wyBig >= 0n && wyBig < pyramidH_big) ? getLevelFromY_big(wyBig, maxBits) : null;
+            let wyBig = BigInt(Math.floor(wy_raw));
+            // Outward mode: mirror around origin
+            if (layout === 'outward' && wyBig < 0n) wyBig = -wyBig;
+            if (infinite) {
+                wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
+                info = getLevelFromY_big(wyBig, maxBits);
+            } else {
+                info = (wyBig >= 0n && wyBig < pyramidH_big) ? getLevelFromY_big(wyBig, maxBits) : null;
+            }
         } else {
-            const wy = Math.floor(wy_raw);
-            info = (wy >= 0 && wy < pyramidH_num) ? getLevelFromY_num(wy, maxBits) : null;
+            let wy = Math.floor(wy_raw);
+            if (layout === 'outward' && wy < 0) wy = -wy;
+            if (infinite) {
+                wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
+                info = getLevelFromY_num(wy, maxBits);
+            } else {
+                info = (wy >= 0 && wy < pyramidH_num) ? getLevelFromY_num(wy, maxBits) : null;
+            }
         }
 
-        // Precompute level-specific stuff for this row
+        // Precompute level-specific stuff for this row (depends on layout)
         let levelLeft_num = 0, levelLeft_big = 0n, levelSize_num = 0, levelSize_big = 0n, level = -1;
         if (info) {
             level = info.level;
             if (useBigInt) {
                 levelSize_big = info.levelSize;
-                levelLeft_big = (maxSize_big - levelSize_big) / 2n; // BigInt division floors
+                if (layout === 'outward' || layout === 'diagonal') {
+                    levelLeft_big = info.levelStart; // anchor at (2^k - 1, 2^k - 1)
+                } else {
+                    levelLeft_big = (maxSize_big - levelSize_big) / 2n;
+                }
             } else {
                 levelSize_num = info.levelSize;
-                levelLeft_num = Math.floor((maxSize_num - levelSize_num) / 2);
+                if (layout === 'outward' || layout === 'diagonal') {
+                    levelLeft_num = info.levelStart;
+                } else {
+                    levelLeft_num = Math.floor((maxSize_num - levelSize_num) / 2);
+                }
             }
         }
 
@@ -594,13 +648,30 @@ function render() {
             // Compute localX (position within current level's map)
             let localX_valid, localX_num = 0, localX_big = 0n;
             if (useBigInt) {
-                const wxBig = BigInt(Math.floor(wx_raw));
-                localX_big = wxBig - levelLeft_big;
-                localX_valid = (localX_big >= 0n && localX_big < levelSize_big);
+                let wxBig = BigInt(Math.floor(wx_raw));
+                // Outward mode: mirror X around origin
+                if (layout === 'outward' && wxBig < 0n) wxBig = -wxBig;
+                let lx = wxBig - levelLeft_big;
+                if (infinite) {
+                    lx = ((lx % levelSize_big) + levelSize_big) % levelSize_big;
+                    localX_big = lx;
+                    localX_valid = true;
+                } else {
+                    localX_big = lx;
+                    localX_valid = (lx >= 0n && lx < levelSize_big);
+                }
             } else {
-                const wx = Math.floor(wx_raw);
-                localX_num = wx - levelLeft_num;
-                localX_valid = (localX_num >= 0 && localX_num < levelSize_num);
+                let wx = Math.floor(wx_raw);
+                if (layout === 'outward' && wx < 0) wx = -wx;
+                let lx = wx - levelLeft_num;
+                if (infinite) {
+                    lx = ((lx % levelSize_num) + levelSize_num) % levelSize_num;
+                    localX_num = lx;
+                    localX_valid = true;
+                } else {
+                    localX_num = lx;
+                    localX_valid = (lx >= 0 && lx < levelSize_num);
+                }
             }
 
             if (!localX_valid) {
@@ -611,7 +682,6 @@ function render() {
             // Compute the operation at this level's bit-depth
             let spin;
             if (level === 0) {
-                // Single pixel at apex - 0-bit map, only one cell with value 0
                 spin = 0;
             } else if (level <= 31) {
                 const lx = useBigInt ? Number(localX_big) : localX_num;
@@ -627,22 +697,23 @@ function render() {
                 spin = pCount - (level - pCount);
             }
 
-            // Effective bits for color: avoid div-by-zero at level 0
             const bitsForColor = level === 0 ? 1 : level;
 
             let gradient = 0;
             if (edgeMode && level > 0) {
-                // Compute gradient against 8 neighbors, but only within the same level
                 const currentMetric = getMetricValue(spin, bitsForColor, palette);
                 const sqrt2 = Math.sqrt(2);
 
-                // Get level-specific local coordinates as numbers (works for level <= 31; for larger use BigInt path)
-                let neighbors;
                 if (level <= 31) {
                     const lx = useBigInt ? Number(localX_big) : localX_num;
                     const ly = useBigInt ? Number(info.localY) : info.localY;
                     const ls = level <= 30 ? levelSize_num : Number(levelSize_big);
-                    neighbors = [
+
+                    // In Infiniteland, neighbors wrap; otherwise they're bounded
+                    const wrapN = (v) => infinite ? (((v % ls) + ls) % ls) : v;
+                    const inBounds = (v) => infinite ? true : (v >= 0 && v < ls);
+
+                    const neighbors = [
                         [lx, ly - 1, sqrt2],
                         [lx, ly + 1, sqrt2],
                         [lx - 1, ly, sqrt2],
@@ -654,8 +725,9 @@ function render() {
                     ];
                     let maxWeightedDiff = 0;
                     for (const [nx, ny, weight] of neighbors) {
-                        if (nx >= 0 && nx < ls && ny >= 0 && ny < ls) {
-                            const nRes = applyLogicTurbo(nx, ny, currentMask, level);
+                        if (inBounds(nx) && inBounds(ny)) {
+                            const nxe = wrapN(nx), nye = wrapN(ny);
+                            const nRes = applyLogicTurbo(nxe, nye, currentMask, level);
                             const nCount = popcnt32(nRes);
                             const nSpin = nCount - (level - nCount);
                             const nMetric = getMetricValue(nSpin, bitsForColor, palette);
@@ -669,7 +741,6 @@ function render() {
                     else maxPossibleDiff = 2 * sqrt2;
                     gradient = Math.min(1, maxWeightedDiff / maxPossibleDiff);
                 }
-                // (Skipping edge mode for level > 31 to keep things fast)
             }
 
             const [r, g, b] = getPaletteColor(spin, bitsForColor, palette, gradient, edgeMode);
@@ -678,16 +749,19 @@ function render() {
     }
     ctx.putImageData(imgData, 0, 0);
 
-    // Coords readout: show which level the center is in
+    // Coords readout
     const midX_raw = view.x + (w / 2) / view.zoom;
     const midY_raw = view.y + (h / 2) / view.zoom;
     let midLevel = -1;
     if (useBigInt) {
-        const wyBig = BigInt(Math.floor(midY_raw));
+        let wyBig = BigInt(Math.floor(midY_raw));
+        if (infinite) wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
         const mi = getLevelFromY_big(wyBig, maxBits);
         if (mi) midLevel = mi.level;
     } else {
-        const mi = getLevelFromY_num(Math.floor(midY_raw), maxBits);
+        let wy = Math.floor(midY_raw);
+        if (infinite) wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
+        const mi = getLevelFromY_num(wy, maxBits);
         if (mi) midLevel = mi.level;
     }
     const levelTxt = midLevel >= 0 ? `Level: ${midLevel}` : `(outside)`;
@@ -709,18 +783,27 @@ viewport.onclick = (e) => {
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left, my = e.clientY - rect.top;
     const maxBits = view.bits;
+    const layout = document.querySelector('input[name="layout"]:checked').value;
+    const infinite = document.getElementById('infiniteCheck').checked;
     const useBigInt = maxBits > 30;
 
     const wx_raw = view.x + mx / view.zoom;
     const wy_raw = view.y + my / view.zoom;
 
-    // Determine which level was clicked
+    // Determine which level was clicked (with abs if outward, wrap if Infiniteland)
     let info;
+    const pyramidH_num = Math.pow(2, maxBits + 1) - 1;
+    const pyramidH_big = useBigInt ? ((1n << BigInt(maxBits + 1)) - 1n) : 0n;
     if (useBigInt) {
-        const wyBig = BigInt(Math.floor(wy_raw));
-        info = getLevelFromY_big(wyBig, maxBits);
+        let wyBig = BigInt(Math.floor(wy_raw));
+        if (layout === 'outward' && wyBig < 0n) wyBig = -wyBig;
+        if (infinite) wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
+        info = (infinite || (wyBig >= 0n && wyBig < pyramidH_big)) ? getLevelFromY_big(wyBig, maxBits) : null;
     } else {
-        info = getLevelFromY_num(Math.floor(wy_raw), maxBits);
+        let wy = Math.floor(wy_raw);
+        if (layout === 'outward' && wy < 0) wy = -wy;
+        if (infinite) wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
+        info = (infinite || (wy >= 0 && wy < pyramidH_num)) ? getLevelFromY_num(wy, maxBits) : null;
     }
     if (!info) {
         document.getElementById('inspectorContent').style.display = 'none';
@@ -730,27 +813,42 @@ viewport.onclick = (e) => {
     const maxSize_num = Math.pow(2, maxBits);
     const maxSize_big = useBigInt ? (1n << BigInt(maxBits)) : 0n;
 
-    // Compute localX
+    // Compute localX based on layout, with abs if outward and wrap if Infiniteland
     let localX, localY, outOfRange = false;
     if (useBigInt) {
-        const wxBig = BigInt(Math.floor(wx_raw));
-        const levelLeft = (maxSize_big - info.levelSize) / 2n;
-        localX = wxBig - levelLeft;
+        let wxBig = BigInt(Math.floor(wx_raw));
+        if (layout === 'outward' && wxBig < 0n) wxBig = -wxBig;
+        const levelLeft = (layout === 'diagonal' || layout === 'outward')
+            ? info.levelStart
+            : ((maxSize_big - info.levelSize) / 2n);
+        let lx = wxBig - levelLeft;
+        if (infinite) {
+            lx = ((lx % info.levelSize) + info.levelSize) % info.levelSize;
+        } else if (lx < 0n || lx >= info.levelSize) {
+            outOfRange = true;
+        }
+        localX = lx;
         localY = info.localY;
-        if (localX < 0n || localX >= info.levelSize) outOfRange = true;
     } else {
-        const wx = Math.floor(wx_raw);
-        const levelLeft = Math.floor((maxSize_num - info.levelSize) / 2);
-        localX = wx - levelLeft;
+        let wx = Math.floor(wx_raw);
+        if (layout === 'outward' && wx < 0) wx = -wx;
+        const levelLeft = (layout === 'diagonal' || layout === 'outward')
+            ? info.levelStart
+            : Math.floor((maxSize_num - info.levelSize) / 2);
+        let lx = wx - levelLeft;
+        if (infinite) {
+            lx = ((lx % info.levelSize) + info.levelSize) % info.levelSize;
+        } else if (lx < 0 || lx >= info.levelSize) {
+            outOfRange = true;
+        }
+        localX = lx;
         localY = info.localY;
-        if (localX < 0 || localX >= info.levelSize) outOfRange = true;
     }
     if (outOfRange) {
         document.getElementById('inspectorContent').style.display = 'none';
         return;
     }
 
-    // Special case: level 0 is a single zero-bit pixel
     let res, spin;
     if (level === 0) {
         res = 0;
@@ -774,7 +872,7 @@ viewport.onclick = (e) => {
     const bStr = level === 0 ? '∅' : localY.toString(2).padStart(level, '0');
     const resStr = level === 0 ? '∅' : res.toString(2).padStart(level, '0');
 
-    document.getElementById('inspLevel').innerText = `Level ${level} (${level}-bit map)`;
+    document.getElementById('inspLevel').innerText = `Level ${level} (${level}-bit map)${infinite ? ' · ∞' : ''}`;
     document.getElementById('inspA').innerText = `A: ${aStr}`;
     document.getElementById('inspOp').innerText = `op: ${opBinary}`;
     document.getElementById('inspB').innerText = `B: ${bStr}`;
@@ -814,6 +912,7 @@ fitCheck.onchange = () => {
 };
 
 document.getElementById('edgeCheck').onchange = render;
+document.getElementById('infiniteCheck').onchange = render;
 
 zoomSlider.oninput = () => {
     const val = parseFloat(zoomSlider.value);
@@ -840,6 +939,13 @@ document.getElementById('bitsSlider').oninput = e => {
 
 document.querySelectorAll('input[name="palette"]').forEach(radio => {
     radio.onchange = render;
+});
+
+document.querySelectorAll('input[name="layout"]').forEach(radio => {
+    radio.onchange = () => {
+        if (fitCheck.checked) applyFit();
+        else render();
+    };
 });
 
 window.onresize = resize;
