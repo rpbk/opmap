@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Deep Bit-Map Explorer v7.0 - Logic Programmer</title>
+  <title>OPMAP Pyramid v8.0 - All Bit-Maps Stacked</title>
   <style>
     body {
       margin: 0;
@@ -220,8 +220,8 @@
 
 <header>
   <div class="control-group">
-    <label>Bity:</label>
-    <input type="range" id="bitsSlider" min="1" max="64" step="1" value="8">
+    <label>Głębia:</label>
+    <input type="range" id="bitsSlider" min="0" max="32" step="1" value="8">
     <span id="bitsDisplay" style="font-family: monospace; color: #fbbf24; min-width: 25px;">8</span>
   </div>
 
@@ -288,6 +288,7 @@
       <div style="font-size: 0.75rem; color: #666; margin-bottom: 10px; font-style: italic;">click on a pixel to see operation details</div>
       <div id="inspectorContent" style="display: none;">
           <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; line-height: 1.6;">
+              <div id="inspLevel" style="color: #fbbf24; font-weight: bold; margin-bottom: 6px;"></div>
               <div id="inspA" style="color: #ccc;"></div>
               <div id="inspOp" style="color: #fbbf24; margin: 4px 0;"></div>
               <div id="inspB" style="color: #ccc;"></div>
@@ -299,7 +300,8 @@
   </div>
 
   <div id="ui-overlay">
-    <b style="color:#fbbf24">Eksplorator BWC v7.0</b>
+    <b style="color:#fbbf24">OPMAP Pyramid v8.0</b>
+    <div style="font-size: 0.7rem; color: #666; margin-top: 2px;">all bit-maps, stacked by depth</div>
     <div id="absurdMeter" class="absurd-meter"></div>
   </div>
   
@@ -501,15 +503,44 @@ function resize() {
 }
 
 function applyFit() {
-    const bits = view.bits;
-    const worldSize = Math.pow(2, bits);
+    const maxBits = view.bits;
+    // Pyramid: width = 2^maxBits (size of largest level), height = sum of all levels = 2^(maxBits+1) - 1
+    const worldW = Math.pow(2, maxBits);
+    const worldH = Math.pow(2, maxBits + 1) - 1;
     const winW = window.innerWidth;
     const winH = window.innerHeight - 60;
-    view.zoom = Math.min(winW / worldSize, winH / worldSize);
-    view.x = (worldSize / 2) - (winW / (2 * view.zoom));
-    view.y = (worldSize / 2) - (winH / (2 * view.zoom));
+    view.zoom = Math.min(winW / worldW, winH / worldH);
+    // Center pyramid horizontally, place top of pyramid at top of view
+    view.x = (worldW / 2) - (winW / (2 * view.zoom));
+    view.y = (worldH / 2) - (winH / (2 * view.zoom));
     zoomSlider.value = Math.log2(view.zoom).toFixed(2);
     render();
+}
+
+// Helper: given worldY in [0, 2^(maxBits+1) - 1), determine which level (0..maxBits) it belongs to,
+// and the local Y within that level. Returns null if out of pyramid.
+// Level k occupies rows [2^k - 1, 2^(k+1) - 1), size 2^k.
+function getLevelFromY_num(worldY, maxBits) {
+    if (worldY < 0) return null;
+    // level = floor(log2(worldY + 1))
+    const level = Math.floor(Math.log2(worldY + 1));
+    if (level > maxBits) return null;
+    const levelStart = Math.pow(2, level) - 1;
+    const levelSize = Math.pow(2, level);
+    return { level, levelStart, levelSize, localY: worldY - levelStart };
+}
+
+function getLevelFromY_big(worldY, maxBits) {
+    if (worldY < 0n) return null;
+    // Find bit length of (worldY + 1), level = bitLength - 1
+    let n = worldY + 1n;
+    let bitLen = 0;
+    while (n > 0n) { n >>= 1n; bitLen++; }
+    const level = bitLen - 1;
+    if (level > maxBits) return null;
+    const levelStart = (1n << BigInt(level)) - 1n;
+    const levelSize = 1n << BigInt(level);
+    return { level, levelStart, levelSize, localY: worldY - levelStart };
 }
 
 function render() {
@@ -517,82 +548,157 @@ function render() {
     const imgData = ctx.createImageData(w, h);
     const data = imgData.data;
     const palette = document.querySelector('input[name="palette"]:checked').value;
-    const bits = view.bits;
+    const maxBits = view.bits;
     const invZoom = 1 / view.zoom;
-    const isLarge = bits > 31;
-    const worldSizeBig = isLarge ? BigInt(2) ** BigInt(bits) : BigInt(Math.pow(2, bits));
     const edgeMode = document.getElementById('edgeCheck').checked;
 
+    // Use BigInt when pyramid dimensions exceed safe-int range. maxBits+1 > 52 -> BigInt.
+    const useBigInt = maxBits > 30;
+    const maxSize_num = Math.pow(2, maxBits);
+    const maxSize_big = useBigInt ? (1n << BigInt(maxBits)) : 0n;
+    const pyramidH_num = Math.pow(2, maxBits + 1) - 1;
+    const pyramidH_big = useBigInt ? ((1n << BigInt(maxBits + 1)) - 1n) : 0n;
+
     for (let py = 0; py < h; py++) {
-        const worldY = isLarge ? BigInt(Math.floor(view.y + py * invZoom)) : Math.floor(view.y + py * invZoom);
-        const yValid = worldY >= 0n && worldY < worldSizeBig;
+        const wy_raw = view.y + py * invZoom;
+        let info;
+        if (useBigInt) {
+            const wyBig = BigInt(Math.floor(wy_raw));
+            info = (wyBig >= 0n && wyBig < pyramidH_big) ? getLevelFromY_big(wyBig, maxBits) : null;
+        } else {
+            const wy = Math.floor(wy_raw);
+            info = (wy >= 0 && wy < pyramidH_num) ? getLevelFromY_num(wy, maxBits) : null;
+        }
+
+        // Precompute level-specific stuff for this row
+        let levelLeft_num = 0, levelLeft_big = 0n, levelSize_num = 0, levelSize_big = 0n, level = -1;
+        if (info) {
+            level = info.level;
+            if (useBigInt) {
+                levelSize_big = info.levelSize;
+                levelLeft_big = (maxSize_big - levelSize_big) / 2n; // BigInt division floors
+            } else {
+                levelSize_num = info.levelSize;
+                levelLeft_num = Math.floor((maxSize_num - levelSize_num) / 2);
+            }
+        }
+
         for (let px = 0; px < w; px++) {
-            const worldX = isLarge ? BigInt(Math.floor(view.x + px * invZoom)) : Math.floor(view.x + px * invZoom);
             const i = (py * w + px) * 4;
-            if (!yValid || worldX < 0n || worldX >= worldSizeBig) {
+            if (!info) {
                 data[i]=4; data[i+1]=4; data[i+2]=8; data[i+3]=255;
                 continue;
             }
-            const res = applyLogicTurbo(worldX, worldY, currentMask, bits);
-            const pCount = isLarge ? popcntBig(res) : popcnt32(res);
-            const spin = pCount - (bits - pCount);
-            
-            let gradient = 0;
-            if (edgeMode) {
-                // Calculate gradient based on palette-specific metric
-                const currentMetric = getMetricValue(spin, bits, palette);
-                
-                // Calculate 8 neighbor metrics with weights
-                const sqrt2 = Math.sqrt(2);
-                const neighbors = [
-                    [worldX, isLarge ? worldY - 1n : worldY - 1, sqrt2],
-                    [worldX, isLarge ? worldY + 1n : worldY + 1, sqrt2],
-                    [isLarge ? worldX - 1n : worldX - 1, worldY, sqrt2],
-                    [isLarge ? worldX + 1n : worldX + 1, worldY, sqrt2],
-                    [isLarge ? worldX - 1n : worldX - 1, isLarge ? worldY - 1n : worldY - 1, 1],
-                    [isLarge ? worldX + 1n : worldX + 1, isLarge ? worldY - 1n : worldY - 1, 1],
-                    [isLarge ? worldX - 1n : worldX - 1, isLarge ? worldY + 1n : worldY + 1, 1],
-                    [isLarge ? worldX + 1n : worldX + 1, isLarge ? worldY + 1n : worldY + 1, 1]
-                ];
-                let maxWeightedDiff = 0;
-                for (const [nx, ny, weight] of neighbors) {
-                    if (nx >= 0n && nx < worldSizeBig && ny >= 0n && ny < worldSizeBig) {
-                        const nRes = applyLogicTurbo(nx, ny, currentMask, bits);
-                        const nCount = isLarge ? popcntBig(nRes) : popcnt32(nRes);
-                        const nSpin = nCount - (bits - nCount);
-                        const nMetric = getMetricValue(nSpin, bits, palette);
-                        const weightedDiff = Math.abs(currentMetric - nMetric) * weight;
-                        if (weightedDiff > maxWeightedDiff) maxWeightedDiff = weightedDiff;
-                    }
-                }
-                
-                // Normalize gradient based on metric range
-                let maxPossibleDiff;
-                if (palette === 'parity') {
-                    maxPossibleDiff = 1 * sqrt2; // max diff is 1, weight is sqrt2
-                } else if (palette === 'hamming') {
-                    maxPossibleDiff = 1 * sqrt2; // metric is 0-1, max diff is 1
-                } else {
-                    maxPossibleDiff = 2 * sqrt2; // voltage is -1 to 1, max diff is 2
-                }
-                gradient = Math.min(1, maxWeightedDiff / maxPossibleDiff);
+            const wx_raw = view.x + px * invZoom;
+
+            // Compute localX (position within current level's map)
+            let localX_valid, localX_num = 0, localX_big = 0n;
+            if (useBigInt) {
+                const wxBig = BigInt(Math.floor(wx_raw));
+                localX_big = wxBig - levelLeft_big;
+                localX_valid = (localX_big >= 0n && localX_big < levelSize_big);
+            } else {
+                const wx = Math.floor(wx_raw);
+                localX_num = wx - levelLeft_num;
+                localX_valid = (localX_num >= 0 && localX_num < levelSize_num);
             }
-            
-            const [r, g, b] = getPaletteColor(spin, bits, palette, gradient, edgeMode);
+
+            if (!localX_valid) {
+                data[i]=4; data[i+1]=4; data[i+2]=8; data[i+3]=255;
+                continue;
+            }
+
+            // Compute the operation at this level's bit-depth
+            let spin;
+            if (level === 0) {
+                // Single pixel at apex - 0-bit map, only one cell with value 0
+                spin = 0;
+            } else if (level <= 31) {
+                const lx = useBigInt ? Number(localX_big) : localX_num;
+                const ly = useBigInt ? Number(info.localY) : info.localY;
+                const res = applyLogicTurbo(lx, ly, currentMask, level);
+                const pCount = popcnt32(res);
+                spin = pCount - (level - pCount);
+            } else {
+                const lx = useBigInt ? localX_big : BigInt(localX_num);
+                const ly = useBigInt ? info.localY : BigInt(info.localY);
+                const res = applyLogicTurbo(lx, ly, currentMask, level);
+                const pCount = popcntBig(res);
+                spin = pCount - (level - pCount);
+            }
+
+            // Effective bits for color: avoid div-by-zero at level 0
+            const bitsForColor = level === 0 ? 1 : level;
+
+            let gradient = 0;
+            if (edgeMode && level > 0) {
+                // Compute gradient against 8 neighbors, but only within the same level
+                const currentMetric = getMetricValue(spin, bitsForColor, palette);
+                const sqrt2 = Math.sqrt(2);
+
+                // Get level-specific local coordinates as numbers (works for level <= 31; for larger use BigInt path)
+                let neighbors;
+                if (level <= 31) {
+                    const lx = useBigInt ? Number(localX_big) : localX_num;
+                    const ly = useBigInt ? Number(info.localY) : info.localY;
+                    const ls = level <= 30 ? levelSize_num : Number(levelSize_big);
+                    neighbors = [
+                        [lx, ly - 1, sqrt2],
+                        [lx, ly + 1, sqrt2],
+                        [lx - 1, ly, sqrt2],
+                        [lx + 1, ly, sqrt2],
+                        [lx - 1, ly - 1, 1],
+                        [lx + 1, ly - 1, 1],
+                        [lx - 1, ly + 1, 1],
+                        [lx + 1, ly + 1, 1]
+                    ];
+                    let maxWeightedDiff = 0;
+                    for (const [nx, ny, weight] of neighbors) {
+                        if (nx >= 0 && nx < ls && ny >= 0 && ny < ls) {
+                            const nRes = applyLogicTurbo(nx, ny, currentMask, level);
+                            const nCount = popcnt32(nRes);
+                            const nSpin = nCount - (level - nCount);
+                            const nMetric = getMetricValue(nSpin, bitsForColor, palette);
+                            const wd = Math.abs(currentMetric - nMetric) * weight;
+                            if (wd > maxWeightedDiff) maxWeightedDiff = wd;
+                        }
+                    }
+                    let maxPossibleDiff;
+                    if (palette === 'parity') maxPossibleDiff = 1 * sqrt2;
+                    else if (palette === 'hamming') maxPossibleDiff = 1 * sqrt2;
+                    else maxPossibleDiff = 2 * sqrt2;
+                    gradient = Math.min(1, maxWeightedDiff / maxPossibleDiff);
+                }
+                // (Skipping edge mode for level > 31 to keep things fast)
+            }
+
+            const [r, g, b] = getPaletteColor(spin, bitsForColor, palette, gradient, edgeMode);
             data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = 255;
         }
     }
     ctx.putImageData(imgData, 0, 0);
-    const midX = isLarge ? BigInt(Math.floor(view.x + (w/2)/view.zoom)) : Math.floor(view.x + (w/2)/view.zoom);
-    const midY = isLarge ? BigInt(Math.floor(view.y + (h/2)/view.zoom)) : Math.floor(view.y + (h/2)/view.zoom);
-    document.getElementById('coordDisplay').innerText = `X: ${midX.toString()} Y: ${midY.toString()}`;
+
+    // Coords readout: show which level the center is in
+    const midX_raw = view.x + (w / 2) / view.zoom;
+    const midY_raw = view.y + (h / 2) / view.zoom;
+    let midLevel = -1;
+    if (useBigInt) {
+        const wyBig = BigInt(Math.floor(midY_raw));
+        const mi = getLevelFromY_big(wyBig, maxBits);
+        if (mi) midLevel = mi.level;
+    } else {
+        const mi = getLevelFromY_num(Math.floor(midY_raw), maxBits);
+        if (mi) midLevel = mi.level;
+    }
+    const levelTxt = midLevel >= 0 ? `Level: ${midLevel}` : `(outside)`;
+    document.getElementById('coordDisplay').innerText = `${levelTxt}  |  X: ${Math.floor(midX_raw)} Y: ${Math.floor(midY_raw)}`;
     const scaleDesc = (1/view.zoom);
     document.getElementById('absurdMeter').innerText = `Skala: 1px = ${scaleDesc < 0.01 ? scaleDesc.toExponential(2) : scaleDesc.toFixed(2)} jedn.`;
 }
 
 document.getElementById('btnExport').onclick = () => {
     const link = document.createElement('a');
-    link.download = `BWC_Logic_${currentMask}_${view.bits}bit.png`;
+    link.download = `OPMAP_Pyramid_${currentMask}_${view.bits}bit.png`;
     link.href = canvas.toDataURL("image/png");
     link.click();
 };
@@ -602,22 +708,79 @@ viewport.onclick = (e) => {
     if (isDragging) return;
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left, my = e.clientY - rect.top;
-    const bits = view.bits, isLarge = bits > 31;
-    const wx = isLarge ? BigInt(Math.floor(view.x + mx / view.zoom)) : Math.floor(view.x + mx / view.zoom);
-    const wy = isLarge ? BigInt(Math.floor(view.y + my / view.zoom)) : Math.floor(view.y + my / view.zoom);
-    const res = applyLogicTurbo(wx, wy, currentMask, bits);
-    const pCount = isLarge ? popcntBig(res) : popcnt32(res);
-    const spin = pCount - (bits - pCount);
-    
-    // Convert to binary strings
+    const maxBits = view.bits;
+    const useBigInt = maxBits > 30;
+
+    const wx_raw = view.x + mx / view.zoom;
+    const wy_raw = view.y + my / view.zoom;
+
+    // Determine which level was clicked
+    let info;
+    if (useBigInt) {
+        const wyBig = BigInt(Math.floor(wy_raw));
+        info = getLevelFromY_big(wyBig, maxBits);
+    } else {
+        info = getLevelFromY_num(Math.floor(wy_raw), maxBits);
+    }
+    if (!info) {
+        document.getElementById('inspectorContent').style.display = 'none';
+        return;
+    }
+    const level = info.level;
+    const maxSize_num = Math.pow(2, maxBits);
+    const maxSize_big = useBigInt ? (1n << BigInt(maxBits)) : 0n;
+
+    // Compute localX
+    let localX, localY, outOfRange = false;
+    if (useBigInt) {
+        const wxBig = BigInt(Math.floor(wx_raw));
+        const levelLeft = (maxSize_big - info.levelSize) / 2n;
+        localX = wxBig - levelLeft;
+        localY = info.localY;
+        if (localX < 0n || localX >= info.levelSize) outOfRange = true;
+    } else {
+        const wx = Math.floor(wx_raw);
+        const levelLeft = Math.floor((maxSize_num - info.levelSize) / 2);
+        localX = wx - levelLeft;
+        localY = info.localY;
+        if (localX < 0 || localX >= info.levelSize) outOfRange = true;
+    }
+    if (outOfRange) {
+        document.getElementById('inspectorContent').style.display = 'none';
+        return;
+    }
+
+    // Special case: level 0 is a single zero-bit pixel
+    let res, spin;
+    if (level === 0) {
+        res = 0;
+        spin = 0;
+    } else if (level <= 31) {
+        const lx = typeof localX === 'bigint' ? Number(localX) : localX;
+        const ly = typeof localY === 'bigint' ? Number(localY) : localY;
+        res = applyLogicTurbo(lx, ly, currentMask, level);
+        const pCount = popcnt32(res);
+        spin = pCount - (level - pCount);
+    } else {
+        const lx = typeof localX === 'bigint' ? localX : BigInt(localX);
+        const ly = typeof localY === 'bigint' ? localY : BigInt(localY);
+        res = applyLogicTurbo(lx, ly, currentMask, level);
+        const pCount = popcntBig(res);
+        spin = pCount - (level - pCount);
+    }
+
     const opBinary = currentMask.toString(2).padStart(4, '0');
-    
-    document.getElementById('inspA').innerText = wx.toString(2).padStart(bits, '0');
-    document.getElementById('inspOp').innerText = opBinary;
-    document.getElementById('inspB').innerText = wy.toString(2).padStart(bits, '0');
-    document.getElementById('inspResult').innerText = res.toString(2).padStart(bits, '0');
+    const aStr = level === 0 ? '∅' : localX.toString(2).padStart(level, '0');
+    const bStr = level === 0 ? '∅' : localY.toString(2).padStart(level, '0');
+    const resStr = level === 0 ? '∅' : res.toString(2).padStart(level, '0');
+
+    document.getElementById('inspLevel').innerText = `Level ${level} (${level}-bit map)`;
+    document.getElementById('inspA').innerText = `A: ${aStr}`;
+    document.getElementById('inspOp').innerText = `op: ${opBinary}`;
+    document.getElementById('inspB').innerText = `B: ${bStr}`;
+    document.getElementById('inspResult').innerText = `f: ${resStr}`;
     document.getElementById('inspVoltageSimple').innerText = (spin >= 0 ? '+' : '') + spin + 'V';
-    
+
     document.getElementById('inspectorContent').style.display = 'block';
 };
 
@@ -666,7 +829,8 @@ document.getElementById('bitsSlider').oninput = e => {
     const val = parseInt(e.target.value);
     view.bits = val;
     document.getElementById('bitsDisplay').innerText = val;
-    zoomSlider.min = (Math.log2(window.innerWidth) - view.bits - 1).toFixed(2);
+    // Pyramid height = 2^(bits+1) - allow zooming out to see full pyramid + margin
+    zoomSlider.min = (Math.log2(window.innerHeight) - view.bits - 2).toFixed(2);
     if (fitCheck.checked) {
         applyFit();
     } else {
