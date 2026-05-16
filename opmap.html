@@ -10,6 +10,7 @@
 html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; }
 body { background: var(--bg); }
 canvas { position: absolute; top: 0; left: 0; display: block; }
+#cpuCanvas { z-index: 0; cursor: grab; }
 #opmapCanvas { z-index: 0; cursor: grab; }
 #opmapCanvas:active { cursor: grabbing; }
 #uiCanvas { z-index: 1; pointer-events: auto; }
@@ -17,6 +18,7 @@ canvas { position: absolute; top: 0; left: 0; display: block; }
 </style>
 </head>
 <body>
+<canvas id="cpuCanvas"></canvas>
 <canvas id="opmapCanvas"></canvas>
 <canvas id="uiCanvas"></canvas>
 <div id="errBanner"></div>
@@ -965,6 +967,8 @@ const OP_NAMES = ['FALSE','NOR','¬A∧B','¬A','A∧¬B','¬B','XOR','NAND','AN
 const ALIAS = { 0:'FALSE', 1:'NOR', 2:'¬A·B', 3:'¬A', 4:'A·¬B', 5:'¬B', 6:'XOR', 7:'NAND', 8:'AND', 9:'XNOR', 10:'B', 11:'A→B', 12:'A', 13:'B→A', 14:'OR', 15:'TRUE' };
 const PALETTE_NAMES = ['voltage', 'grey', 'hamming', 'parity', 'mix', 'acid', 'quantum', 'terrain'];
 
+const cpuCanvas = document.getElementById('cpuCanvas');
+const cpuCtx = cpuCanvas.getContext('2d', { alpha: false });
 const opmapCanvas = document.getElementById('opmapCanvas');
 const uiCanvas = document.getElementById('uiCanvas');
 const errBanner = document.getElementById('errBanner');
@@ -1059,6 +1063,10 @@ function packUniforms() {
 }
 
 function render() {
+  const cpu = usingCPUFallback();
+  cpuCanvas.style.display = cpu ? 'block' : 'none';
+  opmapCanvas.style.display = cpu ? 'none' : 'block';
+  if (cpu) { renderCPUExact(); return; }
   if (!gpu.ready) return;
   packUniforms();
   gpu.device.queue.writeBuffer(gpu.uniformBuffer, 0, gpu.uniformData);
@@ -1299,7 +1307,7 @@ function setupWindows() {
           const link = document.createElement('a');
           const tag = opMode === 1 ? `RGB-${maskR}-${maskG}-${maskB}` : String(maskR);
           link.download = `OPMAP_${tag}_${view.bits}b_${layoutMode === 0 ? 'pyr' : 'out'}.png`;
-          link.href = opmapCanvas.toDataURL('image/png');
+          link.href = (usingCPUFallback() ? cpuCanvas : opmapCanvas).toDataURL('image/png');
           link.click();
         });
       }
@@ -1311,7 +1319,7 @@ function setupWindows() {
     id: 'status', x: 16, y: 0,
     title: '', headerVisible: false, w: 320, closable: false,
     content: (ui) => {
-      ui.display('OPMAP', 'v7 · WebGPU', UI_COLORS.accentAmber);
+      ui.display('OPMAP', usingCPUFallback() ? 'v7.1 · CPU exact' : 'v7.1 · WebGPU', UI_COLORS.accentAmber);
       ui.display('Level', readout.level);
       ui.display('Position', `${readout.x} : ${readout.y}`);
       ui.display('Scale', `1px = ${readout.scale} jedn.`);
