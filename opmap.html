@@ -1062,6 +1062,13 @@ function packUniforms() {
   u[19] = superSample === 1 ? 4 : 1;
 }
 
+
+// Temporary safety gate: keep v7.1 on WebGPU until the exact CPU renderer is wired.
+// This fixes the missing function crash without changing the current render path.
+function usingCPUFallback() {
+  return false;
+}
+
 function render() {
   const cpu = usingCPUFallback();
   cpuCanvas.style.display = cpu ? 'block' : 'none';
