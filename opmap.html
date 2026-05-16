@@ -1,960 +1,1189 @@
 <!DOCTYPE html>
 <html lang="pl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OPMAP Pyramid v8.0 - All Bit-Maps Stacked</title>
-  <style>
-    body {
-      margin: 0;
-      background: #000;
-      color: #fff;
-      font-family: 'Inter', system-ui, sans-serif;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-    }
-    header {
-      background: #0a0a0a;
-      padding: 0.5rem 1.5rem;
-      display: flex;
-      align-items: center;
-      gap: 1.5rem;
-      border-bottom: 1px solid #222;
-      z-index: 20;
-      flex-wrap: wrap;
-    }
-    .control-group { 
-      display: flex; 
-      align-items: center; 
-      gap: 0.4rem; 
-    }
-    .control-group label {
-      color: #999;
-      font-size: 0.8rem;
-      font-weight: 500;
-    }
-    input, select {
-      background: #111;
-      border: 1px solid #333;
-      color: #fff;
-      padding: 0.4rem 0.6rem;
-      border-radius: 0.25rem;
-      font-family: monospace;
-      font-size: 0.85rem;
-    }
-    input[type="range"] { 
-      cursor: pointer; 
-      width: 120px;
-      height: 4px;
-      background: #222;
-      border: none;
-      outline: none;
-      border-radius: 2px;
-    }
-    input[type="range"]::-webkit-slider-thumb {
-      appearance: none;
-      width: 14px;
-      height: 14px;
-      background: #fbbf24;
-      border-radius: 50%;
-      cursor: pointer;
-    }
-    input[type="range"]::-moz-range-thumb {
-      width: 14px;
-      height: 14px;
-      background: #fbbf24;
-      border-radius: 50%;
-      cursor: pointer;
-      border: none;
-    }
-    input[type="checkbox"] { 
-      cursor: pointer; 
-      width: 18px; 
-      height: 18px;
-      accent-color: #fbbf24;
-    }
-    
-    button {
-        background: #fbbf24;
-        color: #000;
-        border: none;
-        padding: 0.45rem 0.8rem;
-        border-radius: 0.25rem;
-        cursor: pointer;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-size: 0.85rem;
-        transition: 0.2s;
-    }
-    button:hover { background: #f59e0b; }
-    button.secondary { background: #222; color: #fff; }
-    button.success { background: #fbbf24; }
-
-    /* Programator Bitowy - 4 przyciski */
-    .logic-programmer {
-        display: flex;
-        gap: 6px;
-        background: #111;
-        padding: 6px;
-        border-radius: 6px;
-        border: 1px solid #333;
-    }
-    .bit-btn {
-        width: 40px;
-        height: 40px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: #000;
-        border: 2px solid #333;
-        border-radius: 4px;
-        font-family: monospace;
-        font-weight: bold;
-        font-size: 1rem;
-        cursor: pointer;
-        user-select: none;
-        transition: 0.1s;
-        color: #666;
-    }
-    .bit-btn.active {
-        background: #fbbf24;
-        color: #000;
-        border-color: #fbbf24;
-    }
-    .bit-label {
-        font-size: 0.65rem;
-        color: #555;
-        margin-top: 2px;
-    }
-    .logic-label {
-        font-size: 0.75rem;
-        color: #999;
-        font-family: monospace;
-        margin-left: 8px;
-        min-width: 80px;
-    }
-    
-    /* Radio Group dla palet */
-    .palette-radio-group {
-        display: flex;
-        gap: 0.6rem;
-        background: #111;
-        padding: 0.4rem 0.6rem;
-        border-radius: 0.25rem;
-        border: 1px solid #333;
-    }
-    .palette-radio-group label {
-        display: flex;
-        align-items: center;
-        gap: 0.3rem;
-        cursor: pointer;
-        font-size: 0.8rem;
-        color: #999;
-    }
-    .palette-radio-group input[type="radio"] {
-        cursor: pointer;
-        width: 14px;
-        height: 14px;
-        margin: 0;
-        accent-color: #fbbf24;
-    }
-    
-    #bitsSlider { width: 100px; }
-    .status-bar {
-      margin-left: auto;
-      font-size: 0.8rem;
-      color: #666;
-      display: flex;
-      gap: 0.8rem;
-      align-items: center;
-    }
-    
-    main {
-      flex: 1;
-      position: relative;
-      cursor: crosshair;
-      overflow: hidden;
-      background: #000;
-    }
-    canvas {
-      position: absolute;
-      top: 0;
-      left: 0;
-      image-rendering: pixelated;
-    }
-
-    #inspector {
-        position: absolute;
-        right: 20px;
-        top: 20px;
-        background: rgba(10, 10, 10, 0.9);
-        padding: 12px;
-        border-radius: 8px;
-        border: 1px solid #333;
-        font-size: 0.85rem;
-        backdrop-filter: blur(4px);
-        z-index: 30;
-        min-width: 200px;
-    }
-
-    #ui-overlay {
-      position: absolute;
-      bottom: 20px;
-      left: 20px;
-      pointer-events: none;
-      background: rgba(10, 10, 10, 0.9);
-      padding: 12px;
-      border-radius: 8px;
-      border: 1px solid #333;
-      font-size: 0.85rem;
-      backdrop-filter: blur(4px);
-    }
-    .absurd-meter { margin-top: 5px; color: #fbbf24; font-style: italic; }
-  </style>
+<meta charset="UTF-8">
+<title>OPMAP v6 — Canvas + SN1E shell</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+:root { --bg: #f5f5f4; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; }
+body { background: var(--bg); }
+canvas { position: absolute; top: 0; left: 0; display: block; }
+#opmapCanvas { z-index: 0; cursor: grab; }
+#opmapCanvas:active { cursor: grabbing; }
+#uiCanvas { z-index: 1; pointer-events: auto; }
+</style>
 </head>
 <body>
-
-<header>
-  <div class="control-group">
-    <label>Głębia:</label>
-    <input type="range" id="bitsSlider" min="0" max="64" step="1" value="8">
-    <span id="bitsDisplay" style="font-family: monospace; color: #fbbf24; min-width: 25px;">8</span>
-  </div>
-
-  <div class="control-group">
-    <label>Zoom:</label>
-    <input type="range" id="zoomSlider" min="-128" max="10" step="0.01" value="-3">
-  </div>
-
-  <div class="control-group">
-    <label><input type="checkbox" id="fitCheck" checked> Fit</label>
-  </div>
-
-  <div class="control-group">
-    <label>Prawda f(A,B):</label>
-    <div class="logic-programmer">
-        <div style="display: flex; flex-direction: column; align-items: center;">
-            <div class="bit-btn" data-bit="0" title="f(0,0)">0</div>
-            <div class="bit-label">00</div>
-        </div>
-        <div style="display: flex; flex-direction: column; align-items: center;">
-            <div class="bit-btn" data-bit="1" title="f(0,1)">1</div>
-            <div class="bit-label">01</div>
-        </div>
-        <div style="display: flex; flex-direction: column; align-items: center;">
-            <div class="bit-btn" data-bit="2" title="f(1,0)">1</div>
-            <div class="bit-label">10</div>
-        </div>
-        <div style="display: flex; flex-direction: column; align-items: center;">
-            <div class="bit-btn" data-bit="3" title="f(1,1)">0</div>
-            <div class="bit-label">11</div>
-        </div>
-    </div>
-    <div id="logicName" class="logic-label">XOR</div>
-  </div>
-  
-  <div class="control-group">
-    <label>Paleta:</label>
-    <div class="palette-radio-group">
-        <label><input type="radio" name="palette" value="voltage" checked> Voltage</label>
-        <label><input type="radio" name="palette" value="grey"> Grey</label>
-        <label><input type="radio" name="palette" value="hamming"> Hamming</label>
-        <label><input type="radio" name="palette" value="parity"> Parity</label>
-        <label><input type="radio" name="palette" value="mix"> Mix</label>
-        <label><input type="radio" name="palette" value="acid"> Acid</label>
-        <label><input type="radio" name="palette" value="quantum"> Quantum</label>
-    </div>
-  </div>
-
-  <div class="control-group">
-    <label>Layout:</label>
-    <div class="palette-radio-group">
-        <label><input type="radio" name="layout" value="pyramid" checked> Pyramid</label>
-        <label><input type="radio" name="layout" value="diagonal"> Diagonal</label>
-        <label><input type="radio" name="layout" value="outward"> Outward</label>
-    </div>
-  </div>
-
-  <div class="control-group">
-    <label><input type="checkbox" id="edgeCheck"> Edge</label>
-  </div>
-
-  <div class="control-group">
-    <label><input type="checkbox" id="infiniteCheck"> Infiniteland</label>
-  </div>
-
-  <button id="btnExport" class="success">Eksport</button>
-  
-  <div class="status-bar">
-    <span id="coordDisplay">X: 0 Y: 0</span>
-  </div>
-</header>
-
-<main id="viewport">
-  <canvas id="canvas"></canvas>
-  
-  <div id="inspector">
-      <div style="font-size: 0.75rem; color: #666; margin-bottom: 10px; font-style: italic;">click on a pixel to see operation details</div>
-      <div id="inspectorContent" style="display: none;">
-          <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; line-height: 1.6;">
-              <div id="inspLevel" style="color: #fbbf24; font-weight: bold; margin-bottom: 6px;"></div>
-              <div id="inspA" style="color: #ccc;"></div>
-              <div id="inspOp" style="color: #fbbf24; margin: 4px 0;"></div>
-              <div id="inspB" style="color: #ccc;"></div>
-              <div style="border-top: 1px solid #333; margin: 8px 0;"></div>
-              <div id="inspResult" style="color: #fbbf24;"></div>
-              <div id="inspVoltageSimple" style="color: #fbbf24; margin-top: 6px; font-weight: bold;"></div>
-          </div>
-      </div>
-  </div>
-
-  <div id="ui-overlay">
-    <b style="color:#fbbf24">OPMAP Pyramid v8.0</b>
-    <div style="font-size: 0.7rem; color: #666; margin-top: 2px;">all bit-maps, stacked by depth</div>
-    <div id="absurdMeter" class="absurd-meter"></div>
-  </div>
-  
-  <div style="position: absolute; bottom: 20px; right: 20px; color: #444; font-size: 0.75rem; pointer-events: none;">
-    Borkowski + Claude
-  </div>
-</main>
-
+<canvas id="opmapCanvas"></canvas>
+<canvas id="uiCanvas"></canvas>
 <script>
-/**
- * RDZEŃ MATEMATYCZNY
- */
-const popcnt32 = (n) => {
-    n = n - ((n >> 1) & 0x55555555);
-    n = (n & 0x33333333) + ((n >> 2) & 0x33333333);
-    return (((n + (n >> 4)) & 0x0F0F0F0F) * 0x01010101) >> 24;
+'use strict';
+
+// ════════════════════════════════════════════════════════════════════
+// UI_COLORS — design tokens (light theme, matching SN1E paper aesthetic)
+// ════════════════════════════════════════════════════════════════════
+const UI_COLORS = {
+  ink:         '#111111',
+  paper:       'rgba(255, 255, 255, 0.96)',
+  paperSolid:  '#ffffff',
+  line:        'rgba(0, 0, 0, 0.08)',
+  lineStrong:  'rgba(0, 0, 0, 0.2)',
+  text:        '#111111',
+  dim:         'rgba(0, 0, 0, 0.5)',
+  dimSoft:     'rgba(0, 0, 0, 0.25)',
+  hover:       'rgba(0, 0, 0, 0.04)',
+  block:       'rgba(0, 0, 0, 0.03)',
+  blockHover:  'rgba(0, 0, 0, 0.08)',
+  white:       '#ffffff',
+  yesBg:       '#111111',
+  noBg:        'rgba(0, 0, 0, 0.05)',
+  barBg:       'rgba(0, 0, 0, 0.06)',
+  sliderFill:    '#111111',
+  sliderFillHov: '#333333',
+  sliderFillAct: '#000000',
+  negative:    '#ef4444',
+  positive:    '#0a7d3e',
+  accentAmber: '#fbbf24',
+  accentBlue:  '#76B6FF',
+  accentRose:  '#FF265C',
 };
 
-const popcntBig = (n) => {
-    let count = 0;
-    let temp = n < 0n ? -n : n;
-    while (temp > 0n) { temp &= temp - 1n; count++; }
-    return count;
+// ════════════════════════════════════════════════════════════════════
+// LAYOUT — single source of truth for sizing & spacing
+// ════════════════════════════════════════════════════════════════════
+const LAYOUT = {
+  winW:       360,
+  titleH:     32,
+  collapseW:  32,
+  closeW:     32,
+  borderR:    6,
+  btnR:       3,
+  padding:    8,
+  rowH:       26,
+  rowGap:     2,
+  labelW:     96,
+  valW:       56,
+  ctrlW:      184,
+  fontBold:   '500 ',
 };
 
-function applyLogicTurbo(a, b, mask, bits) {
-    if (typeof a === 'bigint') {
-        const bitMask = (1n << BigInt(bits)) - 1n;
-        const bigMask = BigInt(mask);
-        const m0 = (bigMask & 1n) ? ((~a & bitMask) & (~b & bitMask)) : 0n;
-        const m1 = ((bigMask >> 1n) & 1n) ? ((~a & bitMask) & b) : 0n;
-        const m2 = ((bigMask >> 2n) & 1n) ? (a & (~b & bitMask)) : 0n;
-        const m3 = ((bigMask >> 3n) & 1n) ? (a & b) : 0n;
-        return (m0 | m1 | m2 | m3) & bitMask;
-    }
-    const bitMask = bits === 32 ? 0xffffffff : (1 << bits) - 1;
-    const m0 = (mask & 1) ? ((~a & bitMask) & (~b & bitMask)) : 0;
-    const m1 = ((mask >> 1) & 1) ? ((~a & bitMask) & b) : 0;
-    const m2 = ((mask >> 2) & 1) ? (a & (~b & bitMask)) : 0;
-    const m3 = ((mask >> 3) & 1) ? (a & b) : 0;
-    return (m0 | m1 | m2 | m3) & bitMask;
+// ════════════════════════════════════════════════════════════════════
+// Icons (from SN1E)
+// ════════════════════════════════════════════════════════════════════
+function _mkIcon(...ds){
+  const p = new Path2D();
+  for (const d of ds) p.addPath(new Path2D(d));
+  return p;
+}
+const ICONS = {
+  chDown:  new Path2D('M9.29492 13.6529C9.42162 13.6529 11.1973 16.3136 14.0423 20.5983C15.5301 22.8391 16.4592 23.5681 16.9698 23.953C17.389 24.269 18.4384 22.685 20.0643 20.105C20.9934 18.4752 22.1337 16.1946 22.7845 14.8297C23.4353 13.4648 23.562 13.0847 23.6925 12.1172'),
+  chRight: new Path2D('M11.0098 8.85156C11.2632 9.17023 12.7912 10.061 14.1724 11.1513C15.7542 12.4 17.529 13.263 19.2903 14.4465C19.8039 14.7916 20.2223 14.9293 20.4786 15.2163C20.7119 15.4776 18.2623 17.3461 14.9038 19.8091C13.5092 20.815 13.1233 21.0089 12.7404 21.1365C12.5474 21.2009 12.3574 21.2642 11.7776 21.3295'),
+  x: _mkIcon(
+    'M9.76758 11.3828C10.6726 12.1378 12.7875 13.3476 16.7261 16.0719C18.2452 16.986 19.4641 17.8956 20.5988 18.8803C21.1332 19.2646 21.5834 19.4147 22.957 20.4789',
+    'M22.0479 9.10547C21.1428 9.55573 19.3282 11.0702 16.8267 13.4921C15.0674 15.1955 14.1706 17.2829 13.3338 19.1044C12.8062 20.0117 12.1968 20.9259 11.5919 21.9083C11.2872 22.4404 10.987 23.0407 10.6777 24.5689'
+  ),
+};
+function drawIcon(ctx, path, x, y, size=20, color='#000', srcSize=32) {
+  if (!path) return;
+  ctx.save();
+  ctx.translate(x, y);
+  const scale = size / srcSize;
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.4 / scale;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke(path);
+  ctx.restore();
 }
 
-const LOGIC_NAMES = {
-    0: "FALSE", 1: "NOR", 2: "A > B", 3: "NOT A", 4: "A < B", 5: "NOT B",
-    6: "XOR", 7: "NAND", 8: "AND", 9: "XNOR", 10: "B", 11: "A OR NOT B",
-    12: "A", 13: "NOT A OR B", 14: "OR", 15: "TRUE"
-};
+// ════════════════════════════════════════════════════════════════════
+// Input — global pointer state (consumed by LabUI each renderUI frame)
+// ════════════════════════════════════════════════════════════════════
+const Input = { x: -100, y: -100, isDown: false, clicked: false, wheelDelta: 0 };
 
-/**
- * ZARZĄDZANIE BITAMI
- */
-let currentMask = 6; // Domyślnie XOR (0110)
-
-function updateLogicUI() {
-    document.querySelectorAll('.bit-btn').forEach(btn => {
-        const bit = parseInt(btn.dataset.bit);
-        const isActive = (currentMask >> bit) & 1;
-        btn.innerText = isActive ? '1' : '0';
-        btn.classList.toggle('active', isActive);
-    });
-    document.getElementById('logicName').innerText = LOGIC_NAMES[currentMask] || "Custom";
+function readableOn(bg) {
+  if (typeof bg !== 'string') return UI_COLORS.white;
+  const m = bg.match(/^#([0-9a-fA-F]{6})$/);
+  if (!m) return UI_COLORS.white;
+  const h = m[1];
+  const r = parseInt(h.slice(0,2), 16), g = parseInt(h.slice(2,4), 16), b = parseInt(h.slice(4,6), 16);
+  const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luma > 0.63 ? UI_COLORS.ink : UI_COLORS.white;
 }
 
-document.querySelectorAll('.bit-btn').forEach(btn => {
-    btn.onclick = () => {
-        const bit = parseInt(btn.dataset.bit);
-        currentMask ^= (1 << bit);
-        updateLogicUI();
-        render();
+// ════════════════════════════════════════════════════════════════════
+// LabUI — canvas IMGUI primitives (subset of SN1E for opmap needs)
+// ════════════════════════════════════════════════════════════════════
+class LabUI {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this._winX = 0; this._winY = 0; this._titleH = 0; this._maxH = null;
+    this.wLabel = LAYOUT.labelW; this.wVal = LAYOUT.valW; this.wCtrl = LAYOUT.ctrlW;
+    this.p = LAYOUT.padding; this.gap = LAYOUT.rowGap; this.rowH = LAYOUT.rowH;
+    this.totalW = this.p*2 + this.wLabel + this.wVal + this.wCtrl + this.gap*2;
+    this.T = {
+      panelBg: UI_COLORS.paper, rowHov: UI_COLORS.hover,
+      text: UI_COLORS.text, dim: UI_COLORS.dim, acc: UI_COLORS.ink,
+      accHov: 'rgba(0,0,0,0.82)', border: UI_COLORS.line, btnText: UI_COLORS.white,
     };
-});
+    this.activeId = null;
+    this.frameToken = 0; this.y = 0; this._panelH = 0; this._isTopmost = false;
+  }
+  setWindow(winX, winY, titleH, maxH, w) {
+    this._winX = winX; this._winY = winY; this._titleH = titleH;
+    this._maxH = maxH ?? null;
+    if (w != null) this.totalW = w;
+  }
+  get H(){ return this._maxH ?? this.ctx.canvas.height; }
+  get W(){ return this.totalW; }
+  beginFrame() {
+    this.y = 8;
+    this.frameToken++;
+    const ctx = this.ctx;
+    const contentY = this._winY + this._titleH;
+    const panelH = Math.min(this._panelH + 8, this.H);
+    ctx.save();
+    ctx.translate(this._winX, contentY);
+    ctx.fillStyle = this.T.panelBg;
+    ctx.fillRect(0, 0, this.W, panelH);
+  }
+  endFrame() {
+    this._panelH = Math.max(0, this.y);
+    this.ctx.restore();
+    if (!Input.isDown) this.activeId = null;
+  }
+  isHov(x, y, w, h) {
+    if (!this._isTopmost) return false;
+    const lx = Input.x - this._winX;
+    const ly = Input.y - (this._winY + this._titleH);
+    return lx >= x && lx <= x + w && ly >= y && ly <= y + h;
+  }
+  header(title) {
+    const ctx = this.ctx;
+    ctx.fillStyle = UI_COLORS.block;
+    ctx.fillRect(0, this.y, this.W, 22);
+    ctx.fillStyle = this.T.dim;
+    ctx.font = 'bold 10px "Inter",system-ui,sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(title.toUpperCase(), this.p + 4, this.y + 14);
+    this.y += 26;
+  }
+  display(label, value, color) {
+    const { p, rowH, gap } = this;
+    const x2 = p + Math.floor((this.W - p*2) * 0.40);
+    const maxValPx = this.W - x2 - p;
+    const ctx = this.ctx;
+    ctx.fillStyle = this.T.dim;
+    ctx.font = '11px "Inter",system-ui,sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(String(label), p + 4, this.y + 17);
+    ctx.fillStyle = color || this.T.text;
+    ctx.font = '600 11px "Inter",system-ui,sans-serif';
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x2, this.y, maxValPx, rowH); ctx.clip();
+    ctx.fillText(String(value), x2, this.y + 17);
+    ctx.restore();
+    this.y += rowH + gap;
+  }
+  row(id, param) {
+    if (!param) return;
+    const { p, gap, wLabel, wVal, wCtrl, rowH } = this;
+    const x2 = p + wLabel + gap;
+    const x3 = x2 + wVal + gap;
+    const hov = this.isHov(p, this.y, this.W - p, rowH);
+    if (hov) {
+      this.ctx.fillStyle = this.T.rowHov;
+      this.ctx.beginPath();
+      this.ctx.roundRect(p, this.y, this.W - p*2, rowH, LAYOUT.btnR);
+      this.ctx.fill();
+    }
+    this.ctx.fillStyle = this.T.dim;
+    this.ctx.font = '11px "Inter",system-ui,sans-serif';
+    this.ctx.textAlign = 'left';
+    this.ctx.fillText(String(param.label).substring(0, 18), p + 4, this.y + 17);
+    if (param.type === 'number') this._slider(id, param, x2, x3);
+    else if (param.type === 'switch') this._switch(id, param, x2, x3);
+    this.y += rowH + gap;
+  }
+  _slider(id, param, x2, x3) {
+    let val = param.get();
+    const min = param.min ?? 0, max = param.max ?? 1;
+    const display = param.fmt ? param.fmt(val) : (Number.isInteger(val) ? String(val) : val.toFixed(2));
+    const ctx = this.ctx;
+    ctx.fillStyle = this.T.text;
+    ctx.font = '11px "Inter",system-ui,sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(String(display).substring(0, 10), x2, this.y + 16);
+    const hov = this.isHov(x3, this.y, this.wCtrl, this.rowH);
+    if (hov && Input.clicked) this.activeId = id;
+    if (this.activeId === id && Input.isDown) {
+      const lx = Input.x - this._winX;
+      const t = Math.max(0, Math.min(1, (lx - x3) / this.wCtrl));
+      let nv = min + t * (max - min);
+      if (param.step) nv = Math.round(nv / param.step) * param.step;
+      param.set(nv); val = param.get();
+    }
+    const t = Math.max(0, Math.min(1, (val - min) / ((max - min) || 1)));
+    const act = this.activeId === id;
+    const barH = 14;
+    const barY = this.y + Math.floor((this.rowH - barH)/2);
+    ctx.fillStyle = UI_COLORS.barBg;
+    ctx.beginPath(); ctx.roundRect(x3, barY, this.wCtrl, barH, LAYOUT.btnR); ctx.fill();
+    ctx.fillStyle = act ? UI_COLORS.sliderFillAct : (hov ? UI_COLORS.sliderFillHov : UI_COLORS.sliderFill);
+    ctx.beginPath(); ctx.roundRect(x3, barY, Math.max(LAYOUT.btnR*2, this.wCtrl * t), barH, LAYOUT.btnR); ctx.fill();
+  }
+  _switch(id, param, x2, x3) {
+    const vi = param.get();
+    const ctx = this.ctx;
+    const o = param.opts || ['off', 'on'];
+    const n = o.length;
+    const hw = Math.floor(this.wCtrl / n);
+    for (let i = 0; i < n; i++) {
+      const bx = x3 + i * hw;
+      const bw = i < n - 1 ? hw - 1 : this.wCtrl - i * hw;
+      const active = vi === i;
+      const hov = this.isHov(bx, this.y, bw, this.rowH);
+      const rad = i === 0 ? [LAYOUT.btnR, 0, 0, LAYOUT.btnR]
+                 : i === n - 1 ? [0, LAYOUT.btnR, LAYOUT.btnR, 0]
+                 : 0;
+      ctx.fillStyle = active ? UI_COLORS.blockHover : (hov ? UI_COLORS.block : 'transparent');
+      ctx.beginPath(); ctx.roundRect(bx, this.y, bw, this.rowH, rad); ctx.fill();
+      ctx.strokeStyle = active ? UI_COLORS.lineStrong : UI_COLORS.line;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(bx, this.y, bw, this.rowH, rad); ctx.stroke();
+      ctx.fillStyle = active ? UI_COLORS.text : UI_COLORS.dim;
+      ctx.font = (active ? LAYOUT.fontBold : '') + '11px "Inter",system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(o[i]).substring(0, 10), bx + bw / 2, this.y + 16);
+      ctx.textAlign = 'left';
+      if (hov && Input.clicked) param.set(i);
+    }
+  }
+  buttonGroup(btns) {
+    const n = btns.length;
+    const { p, gap } = this;
+    const w = Math.floor((this.W - p*2 - gap*(n-1)) / n);
+    const h = 26;
+    let clickedIdx = -1;
+    let bx = p;
+    const ctx = this.ctx;
+    for (let i = 0; i < n; i++) {
+      const btn = typeof btns[i] === 'string' ? { label: btns[i] } : btns[i];
+      const isActive = !!btn.active;
+      const accentColor = btn.activeColor || this.T.acc;
+      const contentColor = isActive ? this.T.btnText : UI_COLORS.text;
+      const hov = this.isHov(bx, this.y, w, h);
+      ctx.fillStyle = isActive ? accentColor : (hov ? UI_COLORS.blockHover : 'transparent');
+      ctx.beginPath(); ctx.roundRect(bx, this.y, w, h, LAYOUT.btnR); ctx.fill();
+      ctx.strokeStyle = (isActive || hov) ? UI_COLORS.lineStrong : UI_COLORS.line;
+      ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = contentColor;
+      ctx.font = '500 11px "Inter",system-ui,sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText(btn.label, bx + w/2, this.y + h/2 + 0.5);
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
+      if (hov && Input.clicked) clickedIdx = i;
+      bx += w + gap;
+    }
+    this.y += h + gap + 4;
+    return clickedIdx;
+  }
+  // Truth-table programmer: 4 cells showing 0/1 for each AB combination.
+  // param = { get(): mask, set(newMask) }
+  truthTable(param) {
+    const ctx = this.ctx;
+    const { p, gap } = this;
+    const mask = param.get();
+    const n = 4;
+    const w = Math.floor((this.W - p*2 - gap*(n-1)) / n);
+    const h = 44;
+    let bx = p;
+    for (let i = 0; i < n; i++) {
+      const bit = (mask >> i) & 1;
+      const hov = this.isHov(bx, this.y, w, h);
+      const isOn = bit === 1;
+      ctx.fillStyle = isOn ? UI_COLORS.accentAmber : (hov ? UI_COLORS.blockHover : UI_COLORS.noBg);
+      ctx.beginPath(); ctx.roundRect(bx, this.y, w, h, LAYOUT.btnR); ctx.fill();
+      ctx.strokeStyle = (isOn || hov) ? UI_COLORS.lineStrong : UI_COLORS.line;
+      ctx.lineWidth = 1; ctx.stroke();
+      // big digit
+      ctx.fillStyle = isOn ? '#1a1a1a' : this.T.dim;
+      ctx.font = '700 18px "Inter",system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(bit), bx + w/2, this.y + h/2 - 4);
+      // AB label
+      ctx.fillStyle = isOn ? 'rgba(0,0,0,0.55)' : this.T.dim;
+      ctx.font = '500 9px "Inter",system-ui,sans-serif';
+      ctx.fillText(i.toString(2).padStart(2, '0'), bx + w/2, this.y + h - 7);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      if (hov && Input.clicked) param.set(mask ^ (1 << i));
+      bx += w + gap;
+    }
+    this.y += h + gap + 4;
+  }
+  bigButton(label) {
+    const ctx = this.ctx;
+    const { p } = this;
+    const x = p, y = this.y, w = this.W - p*2, h = 32;
+    const hov = this.isHov(x, y, w, h);
+    ctx.fillStyle = hov ? this.T.accHov : this.T.acc;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, LAYOUT.btnR); ctx.fill();
+    ctx.fillStyle = this.T.btnText;
+    ctx.font = '500 12px "Inter",system-ui,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + w/2, y + h/2);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    this.y += h + 4;
+    return hov && Input.clicked;
+  }
+}
 
+// ════════════════════════════════════════════════════════════════════
+// FloatWin — single panel with title bar, drag, collapse, close
+// ════════════════════════════════════════════════════════════════════
+class FloatWin {
+  constructor({ id, x, y, title, color = UI_COLORS.ink, w, maxH = null, collapsed = false, content, headerVisible = true, visible = true, closable = true }) {
+    this.id = id; this.x = x; this.y = y; this.title = title; this.color = color;
+    this.collapsed = collapsed; this.visible = visible;
+    this.headerVisible = headerVisible; this.closable = closable;
+    this.totalW = w ?? LAYOUT.winW; this.maxH = maxH;
+    this.content = content;
+    this._ui = new LabUI(uiCtx);
+    this._ui.totalW = this.totalW;
+    this._isTopmost = false;
+  }
+  get W(){ return this.totalW; }
+  get titleH(){ return this.headerVisible ? LAYOUT.titleH : 0; }
+  get visibleH() {
+    if (this.collapsed) return this.titleH;
+    const pad = 8;
+    return this.titleH + Math.min(this._ui._panelH + pad, this.maxH ?? (uiCanvas.height - this.y - this.titleH - 10));
+  }
+  containsPoint(cx, cy) {
+    if (!this.visible) return false;
+    return cx >= this.x && cx <= this.x + this.totalW && cy >= this.y && cy <= this.y + this.visibleH;
+  }
+  titleBarHit(cx, cy) {
+    if (!this.headerVisible) return false;
+    return cx >= this.x && cx <= this.x + this.totalW && cy >= this.y && cy <= this.y + this.titleH;
+  }
+  drawTitleBar(ctx) {
+    if (!this.headerVisible) return;
+    const { x, y, totalW: w, title, color, collapsed, titleH } = this;
+    const h = titleH;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, collapsed ? LAYOUT.borderR : [LAYOUT.borderR, LAYOUT.borderR, 0, 0]);
+    ctx.fill();
+    const tc = readableOn(color);
+    ctx.fillStyle = tc;
+    ctx.font = '600 13px "Inter",system-ui,sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText(title, x + LAYOUT.padding, y + h/2);
+    ctx.textBaseline = 'alphabetic';
+    const closeW = LAYOUT.closeW, collapseW = LAYOUT.collapseW;
+    const closeX = x + w - (this.closable ? closeW : 0);
+    const collapseX = x + w - (this.closable ? closeW + collapseW : collapseW);
+    const collHov = this._isTopmost && Input.x >= collapseX && Input.x <= collapseX + collapseW && Input.y >= y && Input.y <= y + h;
+    const closeHov = this.closable && this._isTopmost && Input.x >= closeX && Input.x <= closeX + closeW && Input.y >= y && Input.y <= y + h;
+    if (collHov) { ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(collapseX, y, collapseW, h); }
+    if (closeHov) { ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(closeX, y, closeW, h); }
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(collapseX, y+6); ctx.lineTo(collapseX, y+h-6); ctx.stroke();
+    if (this.closable) { ctx.beginPath(); ctx.moveTo(closeX, y+6); ctx.lineTo(closeX, y+h-6); ctx.stroke(); }
+    drawIcon(ctx, collapsed ? ICONS.chRight : ICONS.chDown, collapseX + (collapseW - 16)/2, y + (h - 16)/2, 16, tc);
+    if (this.closable) drawIcon(ctx, ICONS.x, closeX + (closeW - 16)/2, y + (h - 16)/2, 16, tc);
+    if (collHov && Input.clicked) this.collapsed = !this.collapsed;
+    if (closeHov && Input.clicked) this.visible = false;
+  }
+  render(ctx) {
+    if (!this.visible) return;
+    this._isTopmost = winManager.hitTest(Input.x, Input.y) === this;
+    this._ui._isTopmost = this._isTopmost;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.10)';
+    ctx.shadowBlur = 20; ctx.shadowOffsetY = 6;
+    ctx.fillStyle = UI_COLORS.paperSolid;
+    ctx.beginPath(); ctx.roundRect(this.x, this.y, this.totalW, this.visibleH, LAYOUT.borderR); ctx.fill();
+    ctx.restore();
+    if (!this.collapsed && this.content) {
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(this.x, this.y, this.totalW, this.visibleH, LAYOUT.borderR); ctx.clip();
+      const effMaxH = this.maxH ?? (uiCanvas.height - this.y - this.titleH - 10);
+      this._ui.setWindow(this.x, this.y, this.titleH, effMaxH, this.totalW);
+      this._ui.beginFrame();
+      this.content(this._ui);
+      this._ui.endFrame();
+      ctx.restore();
+    }
+    this.drawTitleBar(ctx);
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════
+// winManager — z-ordering, drag, hit-test for all windows
+// ════════════════════════════════════════════════════════════════════
+const winManager = {
+  _wins: [], _drag: null,
+  add(win){ this._wins.push(win); return win; },
+  get(id){ return this._wins.find(w => w.id === id); },
+  bringToFront(id){
+    const i = this._wins.findIndex(w => w.id === id);
+    if (i >= 0 && i < this._wins.length - 1)
+      this._wins.push(this._wins.splice(i, 1)[0]);
+  },
+  hitTest(cx, cy) {
+    for (let i = this._wins.length - 1; i >= 0; i--) {
+      const w = this._wins[i];
+      if (w.visible && w.containsPoint(cx, cy)) return w;
+    }
+    return null;
+  },
+  onPointerDown(cx, cy) {
+    const win = this.hitTest(cx, cy);
+    if (!win) return false;
+    this.bringToFront(win.id);
+    if (win.titleBarHit(cx, cy)) this._drag = { win, offX: cx - win.x, offY: cy - win.y };
+    return true;
+  },
+  onPointerMove(cx, cy) {
+    if (!this._drag) return;
+    const { win, offX, offY } = this._drag;
+    win.x = Math.max(0, Math.min(uiCanvas.width - win.totalW, cx - offX));
+    win.y = Math.max(0, Math.min(uiCanvas.height - win.titleH - 4, cy - offY));
+  },
+  onPointerUp() { this._drag = null; },
+  render(ctx) {
+    ctx.clearRect(0, 0, uiCanvas.width, uiCanvas.height);
+    for (const win of this._wins) win.render(ctx);
+  },
+};
+
+// ════════════════════════════════════════════════════════════════════
+// Opmap math — verbatim from v5
+// ════════════════════════════════════════════════════════════════════
+const POPCNT16 = (() => {
+  const t = new Uint8Array(65536);
+  for (let i = 0; i < 65536; i++) {
+    let v = i, c = 0;
+    while (v) { v &= v - 1; c++; }
+    t[i] = c;
+  }
+  return t;
+})();
+function popcnt32(n) {
+  return POPCNT16[n & 0xFFFF] + POPCNT16[(n >>> 16) & 0xFFFF];
+}
+function popcntBig(n) {
+  let c = 0;
+  while (n > 0n) {
+    let lo = Number(n & 0xFFFFFFFFn);
+    c += POPCNT16[lo & 0xFFFF] + POPCNT16[(lo >>> 16) & 0xFFFF];
+    n >>= 32n;
+  }
+  return c;
+}
+function applyLogicTurbo(a, b, mask, bits) {
+  const isBig = typeof a === 'bigint';
+  if (!isBig) {
+    const bitMask = bits >= 32 ? 0xFFFFFFFF : ((1 << bits) - 1);
+    let r = 0;
+    const na = (~a) & bitMask, nb = (~b) & bitMask;
+    if (mask & 1) r |= (na & nb);
+    if (mask & 2) r |= (na & b);
+    if (mask & 4) r |= (a & nb);
+    if (mask & 8) r |= (a & b);
+    return r >>> 0;
+  } else {
+    const bitMask = (1n << BigInt(bits)) - 1n;
+    let r = 0n;
+    const na = (~a) & bitMask, nb = (~b) & bitMask;
+    if (mask & 1) r |= (na & nb);
+    if (mask & 2) r |= (na & b);
+    if (mask & 4) r |= (a & nb);
+    if (mask & 8) r |= (a & b);
+    return r;
+  }
+}
+function getLevelFromY_num(worldY, maxBits) {
+  if (worldY < 0) return null;
+  const level = Math.floor(Math.log2(worldY + 1));
+  if (level > maxBits) return null;
+  const levelStart = Math.pow(2, level) - 1;
+  const levelSize = Math.pow(2, level);
+  return { level, levelStart, levelSize, localY: worldY - levelStart };
+}
+function getLevelFromY_big(worldY, maxBits) {
+  if (worldY < 0n) return null;
+  let n = worldY + 1n;
+  let bitLen = 0;
+  while (n > 0n) { n >>= 1n; bitLen++; }
+  const level = bitLen - 1;
+  if (level > maxBits) return null;
+  const levelStart = (1n << BigInt(level)) - 1n;
+  const levelSize = 1n << BigInt(level);
+  return { level, levelStart, levelSize, localY: worldY - levelStart };
+}
+
+// Palette helpers
 function hslToRgb(h, s, l) {
-    const c = (1 - Math.abs(2 * l - 1)) * s;
-    const x = c * (1 - Math.abs((h / 60) % 2 - 1));
-    const m = l - c / 2;
-    let r, g, b;
-    if (h < 60) { r = c; g = x; b = 0; }
-    else if (h < 120) { r = x; g = c; b = 0; }
-    else if (h < 180) { r = 0; g = c; b = x; }
-    else if (h < 240) { r = 0; g = x; b = c; }
-    else if (h < 300) { r = x; g = 0; b = c; }
-    else { r = c; g = 0; b = x; }
-    return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+  h /= 360;
+  let r, g, b;
+  if (s === 0) { r = g = b = l; }
+  else {
+    const hue2rgb = (p, q, t) => {
+      if (t < 0) t += 1; if (t > 1) t -= 1;
+      if (t < 1/6) return p + (q - p) * 6 * t;
+      if (t < 1/2) return q;
+      if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+      return p;
+    };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    r = hue2rgb(p, q, h + 1/3); g = hue2rgb(p, q, h); b = hue2rgb(p, q, h - 1/3);
+  }
+  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
 }
-
-// Helper: get metric value for a given spin/bits/palette combination
 function getMetricValue(spin, bits, palette) {
-    const popcount = (spin + bits) / 2;
-    
-    switch (palette) {
-        case 'hamming':
-            return popcount / bits; // 0 to 1
-        case 'parity':
-            return (popcount % 2); // 0 or 1
-        case 'voltage':
-        case 'grey':
-        case 'mix':
-        case 'acid':
-        case 'quantum':
-        default:
-            return spin / bits; // -1 to 1 (voltage)
-    }
+  const popcount = (spin + bits) / 2;
+  switch (palette) {
+    case 'hamming': return popcount / bits;
+    case 'parity':  return (popcount % 2);
+    default:        return spin / bits;
+  }
 }
-
-// Palette color definitions for diffuse (normal) mode
 function getPaletteColor(spin, bits, palette, gradient = 0, edgeMode = false) {
-    // Edge mode: ALWAYS return grayscale gradient
-    if (edgeMode) {
-        const intensity = Math.floor(gradient * 255);
-        return [intensity, intensity, intensity];
+  if (edgeMode) {
+    const intensity = Math.floor(gradient * 255);
+    return [intensity, intensity, intensity];
+  }
+  const a = Math.abs(spin) / bits;
+  switch (palette) {
+    case 'voltage': {
+      if (spin === 0) return [255, 255, 255];
+      return spin > 0 ? [255, 80 - a*80, 80 - a*80] : [80 - a*80, 80 - a*80, 255];
     }
-    
-    // Normal diffuse mode - palette-specific colors
-    const a = Math.abs(spin) / bits; // normalized absolute voltage
-    
-    switch (palette) {
-        case 'voltage': {
-            // Classic red/blue voltage
-            if (spin === 0) return [255, 255, 255]; // white at 0
-            return spin > 0 
-                ? [255, 80 - a*80, 80 - a*80]  // red for positive
-                : [80 - a*80, 80 - a*80, 255]; // blue for negative
-        }
-        
-        case 'grey': {
-            // Grayscale based on absolute voltage
-            const gray = 255 - (a * 200);
-            return [gray, gray, gray];
-        }
-        
-        case 'hamming': {
-            // Hamming weight: raw count of 1s (0 to bits)
-            const popcount = (spin + bits) / 2;
-            const normalized = popcount / bits; // 0 to 1
-            const intensity = Math.floor(normalized * 255);
-            return [intensity, intensity, intensity];
-        }
-        
-        case 'parity': {
-            // Parity: even/odd number of 1s
-            const popcount = (spin + bits) / 2;
-            const isOdd = popcount % 2 === 1;
-            return isOdd ? [255, 255, 255] : [0, 0, 0];
-        }
-        
-        case 'mix': {
-            // Mix of Voltage and Grey
-            const gray = 255 - (a * 200);
-            const [rv, gv, bv] = spin > 0 
-                ? [255, 80 - a*80, 80 - a*80] 
-                : [80 - a*80, 80 - a*80, 255];
-            return [(rv + gray)/2, (gv + gray)/2, (bv + gray)/2];
-        }
-        
-        case 'acid': {
-            // HSL rainbow
-            const normalized = spin / bits; // -1 to 1
-            const hue = (normalized * 0.5 + 0.5) * 360; // 0-360
-            return hslToRgb(hue, 1, 0.5);
-        }
-        
-        case 'quantum': {
-            // Phase-based sinusoidal
-            const phase = (spin / bits) * Math.PI * 2;
-            const r = Math.floor(127.5 + 127.5 * Math.sin(phase));
-            const g = Math.floor(127.5 + 127.5 * Math.sin(phase + Math.PI * 2/3));
-            const b = Math.floor(127.5 + 127.5 * Math.sin(phase + Math.PI * 4/3));
-            return [r, g, b];
-        }
-        
-        default: {
-            // Fallback to voltage
-            if (spin === 0) return [255, 255, 255];
-            return spin > 0 
-                ? [255, 80 - a*80, 80 - a*80] 
-                : [80 - a*80, 80 - a*80, 255];
-        }
+    case 'grey': { const g = 255 - (a * 200); return [g, g, g]; }
+    case 'hamming': {
+      const pc = (spin + bits) / 2;
+      const norm = pc / bits;
+      const i = Math.floor(norm * 255);
+      return [i, i, i];
     }
+    case 'parity': {
+      const pc = (spin + bits) / 2;
+      return pc % 2 === 1 ? [255, 255, 255] : [0, 0, 0];
+    }
+    case 'mix': {
+      const g = 255 - (a * 200);
+      const [rv, gv, bv] = spin > 0 ? [255, 80-a*80, 80-a*80] : [80-a*80, 80-a*80, 255];
+      return [(rv + g)/2, (gv + g)/2, (bv + g)/2];
+    }
+    case 'acid': {
+      const hue = (spin / bits * 0.5 + 0.5) * 360;
+      return hslToRgb(hue, 1, 0.5);
+    }
+    case 'quantum': {
+      const phase = (spin / bits) * Math.PI * 2;
+      return [
+        Math.floor(127.5 + 127.5 * Math.sin(phase)),
+        Math.floor(127.5 + 127.5 * Math.sin(phase + Math.PI * 2/3)),
+        Math.floor(127.5 + 127.5 * Math.sin(phase + Math.PI * 4/3)),
+      ];
+    }
+    default: {
+      if (spin === 0) return [255, 255, 255];
+      return spin > 0 ? [255, 80-a*80, 80-a*80] : [80-a*80, 80-a*80, 255];
+    }
+  }
+}
+function hypsometricColor(h) {
+  h = Math.max(0, Math.min(1, h));
+  let r, g, b;
+  if (h < 0.15) { const t = h/0.15; r = 12+t*28; g = 30+t*60; b = 70+t*90; }
+  else if (h < 0.30) { const t = (h-0.15)/0.15; r = 40+t*180; g = 90+t*110; b = 160-t*60; }
+  else if (h < 0.50) { const t = (h-0.30)/0.20; r = 220-t*130; g = 200-t*30; b = 100-t*40; }
+  else if (h < 0.70) { const t = (h-0.50)/0.20; r = 90+t*110; g = 170-t*50; b = 60+t*20; }
+  else if (h < 0.88) { const t = (h-0.70)/0.18; r = 200-t*60; g = 120+t*20; b = 80+t*60; }
+  else { const t = (h-0.88)/0.12; r = 140+t*115; g = 140+t*115; b = 140+t*115; }
+  return [r, g, b];
+}
+function terrainShade(gx, gy, slopeScale) {
+  const nx = -gx * slopeScale, ny = -gy * slopeScale, nz = 1;
+  const nLen = Math.sqrt(nx*nx + ny*ny + nz*nz);
+  const lLen = Math.sqrt(3);
+  const dot = (nx * -1 + ny * -1 + nz * 1) / (nLen * lLen);
+  return 0.35 + Math.max(0, dot) * 0.65;
 }
 
+// ════════════════════════════════════════════════════════════════════
+// Opmap state
+// ════════════════════════════════════════════════════════════════════
 const view = { x: 0, y: 0, zoom: 0.1, bits: 8 };
-const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d', { alpha: false });
-const viewport = document.getElementById('viewport');
-const zoomSlider = document.getElementById('zoomSlider');
-const fitCheck = document.getElementById('fitCheck');
-const inspector = document.getElementById('inspector');
+let currentMask = 6; // XOR
+let layoutMode = 'pyramid';
+let paletteMode = 'voltage';
+let edgeMode = false;
+let infiniteMode = false;
+let fitMode = true;
+let zoomLog = -2;
 
-function resize() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    if (fitCheck.checked) {
-        applyFit();
+let inspectorData = null;
+let readout = { level: '-', x: '-', y: '-', scale: '-' };
+
+const OP_NAMES = ['FALSE','NOR','¬A∧B','¬A','A∧¬B','¬B','XOR','NAND','AND','XNOR','B','A→B','A','B→A','OR','TRUE'];
+const ALIAS = { 0:'0',1:'NOR',2:'¬A·B',3:'¬A',4:'A·¬B',5:'¬B',6:'XOR',7:'NAND',8:'AND',9:'XNOR',10:'B',11:'A→B',12:'A',13:'B→A',14:'OR',15:'1' };
+
+const opmapCanvas = document.getElementById('opmapCanvas');
+const uiCanvas = document.getElementById('uiCanvas');
+const opCtx = opmapCanvas.getContext('2d', { alpha: false });
+const uiCtx = uiCanvas.getContext('2d', { alpha: true });
+
+// ════════════════════════════════════════════════════════════════════
+// Render — pyramid / diagonal / outward, optional Infiniteland, terrain
+// (from v5, ported to use opCtx and the new state vars)
+// ════════════════════════════════════════════════════════════════════
+function render() {
+  const w = opmapCanvas.width, h = opmapCanvas.height;
+  if (w === 0 || h === 0) return;
+  const imgData = opCtx.createImageData(w, h);
+  const data = imgData.data;
+  const palette = paletteMode;
+  const layout = layoutMode;
+  const maxBits = view.bits;
+  const invZoom = 1 / view.zoom;
+  const infinite = infiniteMode;
+
+  const useBigInt = maxBits > 30;
+  const maxSize_num = Math.pow(2, maxBits);
+  const maxSize_big = useBigInt ? (1n << BigInt(maxBits)) : 0n;
+  const pyramidH_num = Math.pow(2, maxBits + 1) - 1;
+  const pyramidH_big = useBigInt ? ((1n << BigInt(maxBits + 1)) - 1n) : 0n;
+
+  for (let py = 0; py < h; py++) {
+    const wy_raw = view.y + py * invZoom;
+    let info;
+    if (useBigInt) {
+      let wyBig = BigInt(Math.floor(wy_raw));
+      if (layout === 'outward' && wyBig < 0n) wyBig = -wyBig;
+      if (infinite) {
+        wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
+        info = getLevelFromY_big(wyBig, maxBits);
+      } else {
+        info = (wyBig >= 0n && wyBig < pyramidH_big) ? getLevelFromY_big(wyBig, maxBits) : null;
+      }
     } else {
-        render();
+      let wy = Math.floor(wy_raw);
+      if (layout === 'outward' && wy < 0) wy = -wy;
+      if (infinite) {
+        wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
+        info = getLevelFromY_num(wy, maxBits);
+      } else {
+        info = (wy >= 0 && wy < pyramidH_num) ? getLevelFromY_num(wy, maxBits) : null;
+      }
     }
+
+    let levelLeft_num = 0, levelLeft_big = 0n, levelSize_num = 0, levelSize_big = 0n, level = -1;
+    if (info) {
+      level = info.level;
+      if (useBigInt) {
+        levelSize_big = info.levelSize;
+        if (layout === 'outward' || layout === 'diagonal') levelLeft_big = info.levelStart;
+        else levelLeft_big = (maxSize_big - levelSize_big) / 2n;
+      } else {
+        levelSize_num = info.levelSize;
+        if (layout === 'outward' || layout === 'diagonal') levelLeft_num = info.levelStart;
+        else levelLeft_num = Math.floor((maxSize_num - levelSize_num) / 2);
+      }
+    }
+
+    for (let px = 0; px < w; px++) {
+      const i = (py * w + px) * 4;
+      if (!info) { data[i]=4; data[i+1]=4; data[i+2]=8; data[i+3]=255; continue; }
+      const wx_raw = view.x + px * invZoom;
+      let localX_valid, localX_num = 0, localX_big = 0n;
+      if (useBigInt) {
+        let wxBig = BigInt(Math.floor(wx_raw));
+        if (layout === 'outward' && wxBig < 0n) wxBig = -wxBig;
+        let lx = wxBig - levelLeft_big;
+        if (infinite) { lx = ((lx % levelSize_big) + levelSize_big) % levelSize_big; localX_big = lx; localX_valid = true; }
+        else { localX_big = lx; localX_valid = (lx >= 0n && lx < levelSize_big); }
+      } else {
+        let wx = Math.floor(wx_raw);
+        if (layout === 'outward' && wx < 0) wx = -wx;
+        let lx = wx - levelLeft_num;
+        if (infinite) { lx = ((lx % levelSize_num) + levelSize_num) % levelSize_num; localX_num = lx; localX_valid = true; }
+        else { localX_num = lx; localX_valid = (lx >= 0 && lx < levelSize_num); }
+      }
+      if (!localX_valid) { data[i]=4; data[i+1]=4; data[i+2]=8; data[i+3]=255; continue; }
+
+      let spin;
+      if (level === 0) {
+        spin = 0;
+      } else if (level <= 31) {
+        const lx = useBigInt ? Number(localX_big) : localX_num;
+        const ly = useBigInt ? Number(info.localY) : info.localY;
+        const res = applyLogicTurbo(lx, ly, currentMask, level);
+        const pCount = popcnt32(res);
+        spin = pCount - (level - pCount);
+      } else {
+        const lx = useBigInt ? localX_big : BigInt(localX_num);
+        const ly = useBigInt ? info.localY : BigInt(info.localY);
+        const res = applyLogicTurbo(lx, ly, currentMask, level);
+        const pCount = popcntBig(res);
+        spin = pCount - (level - pCount);
+      }
+      const bitsForColor = level === 0 ? 1 : level;
+
+      // Terrain path
+      if (palette === 'terrain') {
+        let baseR, baseG, baseB, shade = 1;
+        if (level === 0) {
+          [baseR, baseG, baseB] = hypsometricColor(0.5);
+        } else if (level <= 31) {
+          const lx = useBigInt ? Number(localX_big) : localX_num;
+          const ly = useBigInt ? Number(info.localY) : info.localY;
+          const ls = level <= 30 ? levelSize_num : Number(levelSize_big);
+          const wrapN = (v) => infinite ? (((v % ls) + ls) % ls) : Math.max(0, Math.min(ls - 1, v));
+          const lxR = wrapN(lx + 1), lyD = wrapN(ly + 1);
+          const resR = applyLogicTurbo(lxR, ly, currentMask, level);
+          const pcR = popcnt32(resR);
+          const spinR = pcR - (level - pcR);
+          const resD = applyLogicTurbo(lx, lyD, currentMask, level);
+          const pcD = popcnt32(resD);
+          const spinD = pcD - (level - pcD);
+          const gx = spinR - spin;
+          const gy = spinD - spin;
+          const heightNorm = (spin + level) / (2 * level);
+          [baseR, baseG, baseB] = hypsometricColor(heightNorm);
+          shade = terrainShade(gx, gy, 3/level);
+        } else {
+          const heightNorm = (spin + level) / (2 * level);
+          [baseR, baseG, baseB] = hypsometricColor(heightNorm);
+        }
+        let r = baseR * shade, g = baseG * shade, b = baseB * shade;
+        if (edgeMode && level > 0 && level <= 31) {
+          const lx = useBigInt ? Number(localX_big) : localX_num;
+          const ly = useBigInt ? Number(info.localY) : info.localY;
+          const ls = level <= 30 ? levelSize_num : Number(levelSize_big);
+          const wrapN = (v) => infinite ? (((v % ls) + ls) % ls) : Math.max(0, Math.min(ls - 1, v));
+          const sN = (() => { const r = applyLogicTurbo(lx, wrapN(ly - 1), currentMask, level); const pc = popcnt32(r); return pc - (level - pc); })();
+          const sS = (() => { const r = applyLogicTurbo(lx, wrapN(ly + 1), currentMask, level); const pc = popcnt32(r); return pc - (level - pc); })();
+          const sW = (() => { const r = applyLogicTurbo(wrapN(lx - 1), ly, currentMask, level); const pc = popcnt32(r); return pc - (level - pc); })();
+          const sE = (() => { const r = applyLogicTurbo(wrapN(lx + 1), ly, currentMask, level); const pc = popcnt32(r); return pc - (level - pc); })();
+          const maxDiff = Math.max(Math.abs(spin - sN), Math.abs(spin - sS), Math.abs(spin - sW), Math.abs(spin - sE));
+          const edgeStrength = Math.min(1, maxDiff / (level * 0.5));
+          const contour = 1 - edgeStrength * 0.7;
+          r *= contour; g *= contour; b *= contour;
+        }
+        data[i] = Math.min(255, Math.floor(r));
+        data[i+1] = Math.min(255, Math.floor(g));
+        data[i+2] = Math.min(255, Math.floor(b));
+        data[i+3] = 255;
+        continue;
+      }
+
+      let gradient = 0;
+      if (edgeMode && level > 0 && level <= 31) {
+        const currentMetric = getMetricValue(spin, bitsForColor, palette);
+        const sqrt2 = Math.sqrt(2);
+        const lx = useBigInt ? Number(localX_big) : localX_num;
+        const ly = useBigInt ? Number(info.localY) : info.localY;
+        const ls = level <= 30 ? levelSize_num : Number(levelSize_big);
+        const wrapN = (v) => infinite ? (((v % ls) + ls) % ls) : v;
+        const inBounds = (v) => infinite ? true : (v >= 0 && v < ls);
+        const neighbors = [
+          [lx, ly-1, sqrt2], [lx, ly+1, sqrt2], [lx-1, ly, sqrt2], [lx+1, ly, sqrt2],
+          [lx-1, ly-1, 1], [lx+1, ly-1, 1], [lx-1, ly+1, 1], [lx+1, ly+1, 1],
+        ];
+        let maxWeightedDiff = 0;
+        for (const [nx, ny, weight] of neighbors) {
+          if (inBounds(nx) && inBounds(ny)) {
+            const nxe = wrapN(nx), nye = wrapN(ny);
+            const nRes = applyLogicTurbo(nxe, nye, currentMask, level);
+            const nCount = popcnt32(nRes);
+            const nSpin = nCount - (level - nCount);
+            const nMetric = getMetricValue(nSpin, bitsForColor, palette);
+            const wd = Math.abs(currentMetric - nMetric) * weight;
+            if (wd > maxWeightedDiff) maxWeightedDiff = wd;
+          }
+        }
+        let maxPossibleDiff;
+        if (palette === 'parity') maxPossibleDiff = 1 * sqrt2;
+        else if (palette === 'hamming') maxPossibleDiff = 1 * sqrt2;
+        else maxPossibleDiff = 2 * sqrt2;
+        gradient = Math.min(1, maxWeightedDiff / maxPossibleDiff);
+      }
+
+      const [r, g, b] = getPaletteColor(spin, bitsForColor, palette, gradient, edgeMode);
+      data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = 255;
+    }
+  }
+  opCtx.putImageData(imgData, 0, 0);
+
+  // Update readout
+  const midX_raw = view.x + (w / 2) / view.zoom;
+  const midY_raw = view.y + (h / 2) / view.zoom;
+  let midLevel = -1;
+  if (useBigInt) {
+    let wyBig = BigInt(Math.floor(midY_raw));
+    if (layoutMode === 'outward' && wyBig < 0n) wyBig = -wyBig;
+    if (infinite) wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
+    const mi = getLevelFromY_big(wyBig, maxBits);
+    if (mi) midLevel = mi.level;
+  } else {
+    let wy = Math.floor(midY_raw);
+    if (layoutMode === 'outward' && wy < 0) wy = -wy;
+    if (infinite) wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
+    const mi = getLevelFromY_num(wy, maxBits);
+    if (mi) midLevel = mi.level;
+  }
+  readout.level = midLevel >= 0 ? String(midLevel) : '—';
+  readout.x = String(Math.floor(midX_raw));
+  readout.y = String(Math.floor(midY_raw));
+  const sc = 1/view.zoom;
+  readout.scale = sc < 0.01 ? sc.toExponential(2) : sc.toFixed(2);
 }
 
 function applyFit() {
-    const maxBits = view.bits;
-    const layout = document.querySelector('input[name="layout"]:checked').value;
-    let worldW, worldH, centerX, centerY;
-    const pyrH = Math.pow(2, maxBits + 1) - 1;
-    if (layout === 'outward') {
-        // Mirrored around origin: |x| in [0, pyrH), |y| in [0, pyrH)
-        // Total extent = 2 * pyrH each axis, centered at (0, 0)
-        worldW = 2 * pyrH;
-        worldH = 2 * pyrH;
-        centerX = 0;
-        centerY = 0;
-    } else if (layout === 'diagonal') {
-        worldW = pyrH;
-        worldH = pyrH;
-        centerX = pyrH / 2;
-        centerY = pyrH / 2;
-    } else {
-        // pyramid
-        worldW = Math.pow(2, maxBits);
-        worldH = pyrH;
-        centerX = worldW / 2;
-        centerY = worldH / 2;
-    }
-    const winW = window.innerWidth;
-    const winH = window.innerHeight - 60;
-    view.zoom = Math.min(winW / worldW, winH / worldH);
-    view.x = centerX - (winW / (2 * view.zoom));
-    view.y = centerY - (winH / (2 * view.zoom));
-    zoomSlider.value = Math.log2(view.zoom).toFixed(2);
-    render();
+  const maxBits = view.bits;
+  const layout = layoutMode;
+  let worldW, worldH, centerX, centerY;
+  const pyrH = Math.pow(2, maxBits + 1) - 1;
+  if (layout === 'outward') {
+    worldW = 2 * pyrH; worldH = 2 * pyrH; centerX = 0; centerY = 0;
+  } else if (layout === 'diagonal') {
+    worldW = pyrH; worldH = pyrH; centerX = pyrH / 2; centerY = pyrH / 2;
+  } else {
+    worldW = Math.pow(2, maxBits); worldH = pyrH; centerX = worldW / 2; centerY = worldH / 2;
+  }
+  const winW = opmapCanvas.width || window.innerWidth;
+  const winH = opmapCanvas.height || window.innerHeight;
+  view.zoom = Math.min(winW / worldW, winH / worldH);
+  view.x = centerX - (winW / (2 * view.zoom));
+  view.y = centerY - (winH / (2 * view.zoom));
+  zoomLog = Math.log2(view.zoom);
+  render();
 }
 
-// Helper: given worldY in [0, 2^(maxBits+1) - 1), determine which level (0..maxBits) it belongs to,
-// and the local Y within that level. Returns null if out of pyramid.
-// Level k occupies rows [2^k - 1, 2^(k+1) - 1), size 2^k.
-function getLevelFromY_num(worldY, maxBits) {
-    if (worldY < 0) return null;
-    // level = floor(log2(worldY + 1))
-    const level = Math.floor(Math.log2(worldY + 1));
-    if (level > maxBits) return null;
-    const levelStart = Math.pow(2, level) - 1;
-    const levelSize = Math.pow(2, level);
-    return { level, levelStart, levelSize, localY: worldY - levelStart };
+// ════════════════════════════════════════════════════════════════════
+// Click → inspector data
+// ════════════════════════════════════════════════════════════════════
+function inspectAt(mx, my) {
+  const maxBits = view.bits;
+  const useBigInt = maxBits > 30;
+  const wx_raw = view.x + mx / view.zoom;
+  const wy_raw = view.y + my / view.zoom;
+  const pyramidH_num = Math.pow(2, maxBits + 1) - 1;
+  const pyramidH_big = useBigInt ? ((1n << BigInt(maxBits + 1)) - 1n) : 0n;
+
+  let info, wrapped = false;
+  if (useBigInt) {
+    let wyBig = BigInt(Math.floor(wy_raw));
+    if (layoutMode === 'outward' && wyBig < 0n) { wyBig = -wyBig; }
+    const originalOutOfRange = wyBig < 0n || wyBig >= pyramidH_big;
+    if (infiniteMode && originalOutOfRange) wrapped = true;
+    if (infiniteMode) wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
+    info = (infiniteMode || (wyBig >= 0n && wyBig < pyramidH_big)) ? getLevelFromY_big(wyBig, maxBits) : null;
+  } else {
+    let wy = Math.floor(wy_raw);
+    if (layoutMode === 'outward' && wy < 0) { wy = -wy; }
+    const originalOutOfRange = wy < 0 || wy >= pyramidH_num;
+    if (infiniteMode && originalOutOfRange) wrapped = true;
+    if (infiniteMode) wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
+    info = (infiniteMode || (wy >= 0 && wy < pyramidH_num)) ? getLevelFromY_num(wy, maxBits) : null;
+  }
+  if (!info) { return null; }
+
+  const level = info.level;
+  const maxSize_num = Math.pow(2, maxBits);
+  const maxSize_big = useBigInt ? (1n << BigInt(maxBits)) : 0n;
+  let localX, localY, outOfRange = false;
+  if (useBigInt) {
+    let wxBig = BigInt(Math.floor(wx_raw));
+    if (layoutMode === 'outward' && wxBig < 0n) wxBig = -wxBig;
+    const levelLeft = (layoutMode === 'diagonal' || layoutMode === 'outward')
+      ? info.levelStart : ((maxSize_big - info.levelSize) / 2n);
+    let lx = wxBig - levelLeft;
+    if (infiniteMode) { lx = ((lx % info.levelSize) + info.levelSize) % info.levelSize; }
+    else if (lx < 0n || lx >= info.levelSize) outOfRange = true;
+    localX = lx; localY = info.localY;
+  } else {
+    let wx = Math.floor(wx_raw);
+    if (layoutMode === 'outward' && wx < 0) wx = -wx;
+    const levelLeft = (layoutMode === 'diagonal' || layoutMode === 'outward')
+      ? info.levelStart : Math.floor((maxSize_num - info.levelSize) / 2);
+    let lx = wx - levelLeft;
+    if (infiniteMode) { lx = ((lx % info.levelSize) + info.levelSize) % info.levelSize; }
+    else if (lx < 0 || lx >= info.levelSize) outOfRange = true;
+    localX = lx; localY = info.localY;
+  }
+  if (outOfRange) return null;
+
+  let res, spin;
+  if (level === 0) { res = 0; spin = 0; }
+  else if (level <= 31) {
+    const lx = typeof localX === 'bigint' ? Number(localX) : localX;
+    const ly = typeof localY === 'bigint' ? Number(localY) : localY;
+    res = applyLogicTurbo(lx, ly, currentMask, level);
+    const pc = popcnt32(res);
+    spin = pc - (level - pc);
+  } else {
+    const lx = typeof localX === 'bigint' ? localX : BigInt(localX);
+    const ly = typeof localY === 'bigint' ? localY : BigInt(localY);
+    res = applyLogicTurbo(lx, ly, currentMask, level);
+    const pc = popcntBig(res);
+    spin = pc - (level - pc);
+  }
+
+  const opBinary = currentMask.toString(2).padStart(4, '0');
+  return {
+    level, wrapped, spin,
+    aStr: level === 0 ? '∅' : localX.toString(2).padStart(level, '0'),
+    bStr: level === 0 ? '∅' : localY.toString(2).padStart(level, '0'),
+    opBinary,
+    resStr: level === 0 ? '∅' : res.toString(2).padStart(level, '0'),
+    spinStr: (spin >= 0 ? '+' : '') + spin + 'V',
+  };
 }
 
-function getLevelFromY_big(worldY, maxBits) {
-    if (worldY < 0n) return null;
-    // Find bit length of (worldY + 1), level = bitLength - 1
-    let n = worldY + 1n;
-    let bitLen = 0;
-    while (n > 0n) { n >>= 1n; bitLen++; }
-    const level = bitLen - 1;
-    if (level > maxBits) return null;
-    const levelStart = (1n << BigInt(level)) - 1n;
-    const levelSize = 1n << BigInt(level);
-    return { level, levelStart, levelSize, localY: worldY - levelStart };
+// ════════════════════════════════════════════════════════════════════
+// UI render — clears uiCanvas and draws all windows
+// ════════════════════════════════════════════════════════════════════
+function renderUI() {
+  winManager.render(uiCtx);
 }
 
-function render() {
-    const w = canvas.width, h = canvas.height;
-    const imgData = ctx.createImageData(w, h);
-    const data = imgData.data;
-    const palette = document.querySelector('input[name="palette"]:checked').value;
-    const layout = document.querySelector('input[name="layout"]:checked').value;
-    const maxBits = view.bits;
-    const invZoom = 1 / view.zoom;
-    const edgeMode = document.getElementById('edgeCheck').checked;
-    const infinite = document.getElementById('infiniteCheck').checked;
+// ════════════════════════════════════════════════════════════════════
+// Window setup
+// ════════════════════════════════════════════════════════════════════
+function setupWindows() {
+  // CONTROLS
+  const controls = new FloatWin({
+    id: 'controls',
+    x: 16, y: 16,
+    title: 'OPMAP — Atlas seed',
+    color: UI_COLORS.accentAmber,
+    w: 360, closable: false,
+    content: (ui) => {
+      ui.header('Depth & Zoom');
+      ui.row('bits', { label: 'Głębia', type: 'number', min: 0, max: 64, step: 1,
+        get: () => view.bits, set: v => { view.bits = Math.round(v); fitMode ? applyFit() : render(); } });
+      ui.row('zoom', { label: 'Zoom', type: 'number', min: -20, max: 8, step: 0.01,
+        get: () => zoomLog,
+        set: v => { zoomLog = v; fitMode = false; view.zoom = Math.pow(2, v); render(); },
+        fmt: v => Math.pow(2, v).toFixed(3) });
+      ui.row('fit', { label: 'Fit', type: 'switch', opts: ['off', 'on'],
+        get: () => fitMode ? 1 : 0, set: v => { fitMode = v === 1; if (fitMode) applyFit(); } });
 
-    // Use BigInt when pyramid dimensions exceed safe-int range. maxBits+1 > 52 -> BigInt.
-    const useBigInt = maxBits > 30;
-    const maxSize_num = Math.pow(2, maxBits);
-    const maxSize_big = useBigInt ? (1n << BigInt(maxBits)) : 0n;
-    const pyramidH_num = Math.pow(2, maxBits + 1) - 1;
-    const pyramidH_big = useBigInt ? ((1n << BigInt(maxBits + 1)) - 1n) : 0n;
+      ui.header('Layout');
+      const layouts = ['pyramid', 'diagonal', 'outward'];
+      const lIdx = layouts.indexOf(layoutMode);
+      const lc = ui.buttonGroup(layouts.map((n, i) => ({
+        label: n.charAt(0).toUpperCase() + n.slice(1),
+        active: lIdx === i,
+        activeColor: UI_COLORS.accentAmber,
+      })));
+      if (lc >= 0) { layoutMode = layouts[lc]; fitMode ? applyFit() : render(); }
 
-    for (let py = 0; py < h; py++) {
-        const wy_raw = view.y + py * invZoom;
-        let info;
-        if (useBigInt) {
-            let wyBig = BigInt(Math.floor(wy_raw));
-            // Outward mode: mirror around origin
-            if (layout === 'outward' && wyBig < 0n) wyBig = -wyBig;
-            if (infinite) {
-                wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
-                info = getLevelFromY_big(wyBig, maxBits);
-            } else {
-                info = (wyBig >= 0n && wyBig < pyramidH_big) ? getLevelFromY_big(wyBig, maxBits) : null;
-            }
-        } else {
-            let wy = Math.floor(wy_raw);
-            if (layout === 'outward' && wy < 0) wy = -wy;
-            if (infinite) {
-                wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
-                info = getLevelFromY_num(wy, maxBits);
-            } else {
-                info = (wy >= 0 && wy < pyramidH_num) ? getLevelFromY_num(wy, maxBits) : null;
-            }
-        }
+      ui.header('Palette');
+      const p1 = ['voltage', 'grey', 'hamming', 'parity'];
+      const p2 = ['mix', 'acid', 'quantum', 'terrain'];
+      const p1Idx = p1.indexOf(paletteMode);
+      const p2Idx = p2.indexOf(paletteMode);
+      const labels1 = ['Volt', 'Grey', 'Hamm', 'Pari'];
+      const labels2 = ['Mix', 'Acid', 'Quan', 'Terra'];
+      const pc1 = ui.buttonGroup(p1.map((n, i) => ({ label: labels1[i], active: p1Idx === i })));
+      if (pc1 >= 0) { paletteMode = p1[pc1]; render(); }
+      const pc2 = ui.buttonGroup(p2.map((n, i) => ({ label: labels2[i], active: p2Idx === i })));
+      if (pc2 >= 0) { paletteMode = p2[pc2]; render(); }
 
-        // Precompute level-specific stuff for this row (depends on layout)
-        let levelLeft_num = 0, levelLeft_big = 0n, levelSize_num = 0, levelSize_big = 0n, level = -1;
-        if (info) {
-            level = info.level;
-            if (useBigInt) {
-                levelSize_big = info.levelSize;
-                if (layout === 'outward' || layout === 'diagonal') {
-                    levelLeft_big = info.levelStart; // anchor at (2^k - 1, 2^k - 1)
-                } else {
-                    levelLeft_big = (maxSize_big - levelSize_big) / 2n;
-                }
-            } else {
-                levelSize_num = info.levelSize;
-                if (layout === 'outward' || layout === 'diagonal') {
-                    levelLeft_num = info.levelStart;
-                } else {
-                    levelLeft_num = Math.floor((maxSize_num - levelSize_num) / 2);
-                }
-            }
-        }
+      ui.header('Filters');
+      ui.row('edge', { label: 'Edge', type: 'switch', opts: ['off', 'on'],
+        get: () => edgeMode ? 1 : 0, set: v => { edgeMode = v === 1; render(); } });
+      ui.row('inf', { label: 'Infiniteland', type: 'switch', opts: ['off', 'on'],
+        get: () => infiniteMode ? 1 : 0, set: v => { infiniteMode = v === 1; render(); } });
 
-        for (let px = 0; px < w; px++) {
-            const i = (py * w + px) * 4;
-            if (!info) {
-                data[i]=4; data[i+1]=4; data[i+2]=8; data[i+3]=255;
-                continue;
-            }
-            const wx_raw = view.x + px * invZoom;
+      ui.header('Truth Table f(A,B)');
+      ui.truthTable({ get: () => currentMask, set: v => { currentMask = v; render(); } });
+      ui.display('Operation', ALIAS[currentMask] || OP_NAMES[currentMask], UI_COLORS.ink);
 
-            // Compute localX (position within current level's map)
-            let localX_valid, localX_num = 0, localX_big = 0n;
-            if (useBigInt) {
-                let wxBig = BigInt(Math.floor(wx_raw));
-                // Outward mode: mirror X around origin
-                if (layout === 'outward' && wxBig < 0n) wxBig = -wxBig;
-                let lx = wxBig - levelLeft_big;
-                if (infinite) {
-                    lx = ((lx % levelSize_big) + levelSize_big) % levelSize_big;
-                    localX_big = lx;
-                    localX_valid = true;
-                } else {
-                    localX_big = lx;
-                    localX_valid = (lx >= 0n && lx < levelSize_big);
-                }
-            } else {
-                let wx = Math.floor(wx_raw);
-                if (layout === 'outward' && wx < 0) wx = -wx;
-                let lx = wx - levelLeft_num;
-                if (infinite) {
-                    lx = ((lx % levelSize_num) + levelSize_num) % levelSize_num;
-                    localX_num = lx;
-                    localX_valid = true;
-                } else {
-                    localX_num = lx;
-                    localX_valid = (lx >= 0 && lx < levelSize_num);
-                }
-            }
-
-            if (!localX_valid) {
-                data[i]=4; data[i+1]=4; data[i+2]=8; data[i+3]=255;
-                continue;
-            }
-
-            // Compute the operation at this level's bit-depth
-            let spin;
-            if (level === 0) {
-                spin = 0;
-            } else if (level <= 31) {
-                const lx = useBigInt ? Number(localX_big) : localX_num;
-                const ly = useBigInt ? Number(info.localY) : info.localY;
-                const res = applyLogicTurbo(lx, ly, currentMask, level);
-                const pCount = popcnt32(res);
-                spin = pCount - (level - pCount);
-            } else {
-                const lx = useBigInt ? localX_big : BigInt(localX_num);
-                const ly = useBigInt ? info.localY : BigInt(info.localY);
-                const res = applyLogicTurbo(lx, ly, currentMask, level);
-                const pCount = popcntBig(res);
-                spin = pCount - (level - pCount);
-            }
-
-            const bitsForColor = level === 0 ? 1 : level;
-
-            let gradient = 0;
-            if (edgeMode && level > 0) {
-                const currentMetric = getMetricValue(spin, bitsForColor, palette);
-                const sqrt2 = Math.sqrt(2);
-
-                if (level <= 31) {
-                    const lx = useBigInt ? Number(localX_big) : localX_num;
-                    const ly = useBigInt ? Number(info.localY) : info.localY;
-                    const ls = level <= 30 ? levelSize_num : Number(levelSize_big);
-
-                    // In Infiniteland, neighbors wrap; otherwise they're bounded
-                    const wrapN = (v) => infinite ? (((v % ls) + ls) % ls) : v;
-                    const inBounds = (v) => infinite ? true : (v >= 0 && v < ls);
-
-                    const neighbors = [
-                        [lx, ly - 1, sqrt2],
-                        [lx, ly + 1, sqrt2],
-                        [lx - 1, ly, sqrt2],
-                        [lx + 1, ly, sqrt2],
-                        [lx - 1, ly - 1, 1],
-                        [lx + 1, ly - 1, 1],
-                        [lx - 1, ly + 1, 1],
-                        [lx + 1, ly + 1, 1]
-                    ];
-                    let maxWeightedDiff = 0;
-                    for (const [nx, ny, weight] of neighbors) {
-                        if (inBounds(nx) && inBounds(ny)) {
-                            const nxe = wrapN(nx), nye = wrapN(ny);
-                            const nRes = applyLogicTurbo(nxe, nye, currentMask, level);
-                            const nCount = popcnt32(nRes);
-                            const nSpin = nCount - (level - nCount);
-                            const nMetric = getMetricValue(nSpin, bitsForColor, palette);
-                            const wd = Math.abs(currentMetric - nMetric) * weight;
-                            if (wd > maxWeightedDiff) maxWeightedDiff = wd;
-                        }
-                    }
-                    let maxPossibleDiff;
-                    if (palette === 'parity') maxPossibleDiff = 1 * sqrt2;
-                    else if (palette === 'hamming') maxPossibleDiff = 1 * sqrt2;
-                    else maxPossibleDiff = 2 * sqrt2;
-                    gradient = Math.min(1, maxWeightedDiff / maxPossibleDiff);
-                }
-            }
-
-            const [r, g, b] = getPaletteColor(spin, bitsForColor, palette, gradient, edgeMode);
-            data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = 255;
-        }
+      ui.header('Export');
+      if (ui.bigButton('Export PNG')) {
+        const link = document.createElement('a');
+        link.download = `OPMAP_${currentMask}_${view.bits}bit_${layoutMode}.png`;
+        link.href = opmapCanvas.toDataURL('image/png');
+        link.click();
+      }
     }
-    ctx.putImageData(imgData, 0, 0);
+  });
+  winManager.add(controls);
 
-    // Coords readout
-    const midX_raw = view.x + (w / 2) / view.zoom;
-    const midY_raw = view.y + (h / 2) / view.zoom;
-    let midLevel = -1;
-    if (useBigInt) {
-        let wyBig = BigInt(Math.floor(midY_raw));
-        if (infinite) wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
-        const mi = getLevelFromY_big(wyBig, maxBits);
-        if (mi) midLevel = mi.level;
-    } else {
-        let wy = Math.floor(midY_raw);
-        if (infinite) wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
-        const mi = getLevelFromY_num(wy, maxBits);
-        if (mi) midLevel = mi.level;
+  // STATUS (no header, bottom-left)
+  const status = new FloatWin({
+    id: 'status', x: 16, y: 0,
+    title: '', headerVisible: false, w: 320, closable: false,
+    content: (ui) => {
+      ui.display('OPMAP', 'v6 · Atlas seed', UI_COLORS.accentAmber);
+      ui.display('Level', readout.level);
+      ui.display('Position', `${readout.x} : ${readout.y}`);
+      ui.display('Scale', `1px = ${readout.scale} jedn.`);
     }
-    const levelTxt = midLevel >= 0 ? `Level: ${midLevel}` : `(outside)`;
-    document.getElementById('coordDisplay').innerText = `${levelTxt}  |  X: ${Math.floor(midX_raw)} Y: ${Math.floor(midY_raw)}`;
-    const scaleDesc = (1/view.zoom);
-    document.getElementById('absurdMeter').innerText = `Skala: 1px = ${scaleDesc < 0.01 ? scaleDesc.toExponential(2) : scaleDesc.toFixed(2)} jedn.`;
-}
+  });
+  winManager.add(status);
 
-document.getElementById('btnExport').onclick = () => {
-    const link = document.createElement('a');
-    link.download = `OPMAP_Pyramid_${currentMask}_${view.bits}bit.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-};
-
-inspector.onclick = (e) => e.stopPropagation();
-viewport.onclick = (e) => {
-    if (isDragging) return;
-    const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
-    const maxBits = view.bits;
-    const layout = document.querySelector('input[name="layout"]:checked').value;
-    const infinite = document.getElementById('infiniteCheck').checked;
-    const useBigInt = maxBits > 30;
-
-    const wx_raw = view.x + mx / view.zoom;
-    const wy_raw = view.y + my / view.zoom;
-
-    // Determine which level was clicked (with abs if outward, wrap if Infiniteland)
-    let info;
-    const pyramidH_num = Math.pow(2, maxBits + 1) - 1;
-    const pyramidH_big = useBigInt ? ((1n << BigInt(maxBits + 1)) - 1n) : 0n;
-    if (useBigInt) {
-        let wyBig = BigInt(Math.floor(wy_raw));
-        if (layout === 'outward' && wyBig < 0n) wyBig = -wyBig;
-        if (infinite) wyBig = ((wyBig % pyramidH_big) + pyramidH_big) % pyramidH_big;
-        info = (infinite || (wyBig >= 0n && wyBig < pyramidH_big)) ? getLevelFromY_big(wyBig, maxBits) : null;
-    } else {
-        let wy = Math.floor(wy_raw);
-        if (layout === 'outward' && wy < 0) wy = -wy;
-        if (infinite) wy = ((wy % pyramidH_num) + pyramidH_num) % pyramidH_num;
-        info = (infinite || (wy >= 0 && wy < pyramidH_num)) ? getLevelFromY_num(wy, maxBits) : null;
-    }
-    if (!info) {
-        document.getElementById('inspectorContent').style.display = 'none';
+  // INSPECTOR (right side, initially hidden)
+  const inspector = new FloatWin({
+    id: 'inspector',
+    x: 16, y: 16,
+    title: 'Inspector',
+    color: UI_COLORS.accentBlue,
+    w: 360, visible: false,
+    content: (ui) => {
+      if (!inspectorData) {
+        ui.display('', 'Click a pixel');
         return;
+      }
+      ui.header(`Level ${inspectorData.level} · ${inspectorData.level}-bit${inspectorData.wrapped ? ' · ∞' : ''}`);
+      ui.display('A', inspectorData.aStr);
+      ui.display('op', inspectorData.opBinary);
+      ui.display('B', inspectorData.bStr);
+      ui.display('f(A,B)', inspectorData.resStr);
+      const sp = inspectorData.spin;
+      ui.display('Voltage', inspectorData.spinStr, sp > 0 ? UI_COLORS.negative : (sp < 0 ? '#2563eb' : UI_COLORS.text));
     }
-    const level = info.level;
-    const maxSize_num = Math.pow(2, maxBits);
-    const maxSize_big = useBigInt ? (1n << BigInt(maxBits)) : 0n;
+  });
+  winManager.add(inspector);
+}
 
-    // Compute localX based on layout, with abs if outward and wrap if Infiniteland
-    let localX, localY, outOfRange = false;
-    if (useBigInt) {
-        let wxBig = BigInt(Math.floor(wx_raw));
-        if (layout === 'outward' && wxBig < 0n) wxBig = -wxBig;
-        const levelLeft = (layout === 'diagonal' || layout === 'outward')
-            ? info.levelStart
-            : ((maxSize_big - info.levelSize) / 2n);
-        let lx = wxBig - levelLeft;
-        if (infinite) {
-            lx = ((lx % info.levelSize) + info.levelSize) % info.levelSize;
-        } else if (lx < 0n || lx >= info.levelSize) {
-            outOfRange = true;
-        }
-        localX = lx;
-        localY = info.localY;
-    } else {
-        let wx = Math.floor(wx_raw);
-        if (layout === 'outward' && wx < 0) wx = -wx;
-        const levelLeft = (layout === 'diagonal' || layout === 'outward')
-            ? info.levelStart
-            : Math.floor((maxSize_num - info.levelSize) / 2);
-        let lx = wx - levelLeft;
-        if (infinite) {
-            lx = ((lx % info.levelSize) + info.levelSize) % info.levelSize;
-        } else if (lx < 0 || lx >= info.levelSize) {
-            outOfRange = true;
-        }
-        localX = lx;
-        localY = info.localY;
-    }
-    if (outOfRange) {
-        document.getElementById('inspectorContent').style.display = 'none';
-        return;
-    }
-
-    let res, spin;
-    if (level === 0) {
-        res = 0;
-        spin = 0;
-    } else if (level <= 31) {
-        const lx = typeof localX === 'bigint' ? Number(localX) : localX;
-        const ly = typeof localY === 'bigint' ? Number(localY) : localY;
-        res = applyLogicTurbo(lx, ly, currentMask, level);
-        const pCount = popcnt32(res);
-        spin = pCount - (level - pCount);
-    } else {
-        const lx = typeof localX === 'bigint' ? localX : BigInt(localX);
-        const ly = typeof localY === 'bigint' ? localY : BigInt(localY);
-        res = applyLogicTurbo(lx, ly, currentMask, level);
-        const pCount = popcntBig(res);
-        spin = pCount - (level - pCount);
-    }
-
-    const opBinary = currentMask.toString(2).padStart(4, '0');
-    const aStr = level === 0 ? '∅' : localX.toString(2).padStart(level, '0');
-    const bStr = level === 0 ? '∅' : localY.toString(2).padStart(level, '0');
-    const resStr = level === 0 ? '∅' : res.toString(2).padStart(level, '0');
-
-    document.getElementById('inspLevel').innerText = `Level ${level} (${level}-bit map)${infinite ? ' · ∞' : ''}`;
-    document.getElementById('inspA').innerText = `A: ${aStr}`;
-    document.getElementById('inspOp').innerText = `op: ${opBinary}`;
-    document.getElementById('inspB').innerText = `B: ${bStr}`;
-    document.getElementById('inspResult').innerText = `f: ${resStr}`;
-    document.getElementById('inspVoltageSimple').innerText = (spin >= 0 ? '+' : '') + spin + 'V';
-
-    document.getElementById('inspectorContent').style.display = 'block';
-};
-
-let isDragging = false, lastMouse = { x: 0, y: 0 };
-viewport.onmousedown = e => { isDragging = false; lastMouse = { x: e.clientX, y: e.clientY }; };
-viewport.onmousemove = e => {
-    if (e.buttons === 1 && (Math.abs(e.clientX - lastMouse.x) > 1 || Math.abs(e.clientY - lastMouse.y) > 1)) {
-        isDragging = true;
-        view.x -= (e.clientX - lastMouse.x) / view.zoom;
-        view.y -= (e.clientY - lastMouse.y) / view.zoom;
-        lastMouse = { x: e.clientX, y: e.clientY };
-        render();
-    }
-};
-
-viewport.onwheel = e => {
-    e.preventDefault();
-    const f = 1.25, delta = e.deltaY > 0 ? 1 / f : f;
-    const mX = view.x + e.clientX / view.zoom, mY = view.y + e.clientY / view.zoom;
-    view.zoom *= delta;
-    view.x = mX - e.clientX / view.zoom; view.y = mY - e.clientY / view.zoom;
-    zoomSlider.value = Math.log2(view.zoom).toFixed(2);
-    fitCheck.checked = false; // Zoom unchecks fit
+// ════════════════════════════════════════════════════════════════════
+// Pointer / wheel events
+// ════════════════════════════════════════════════════════════════════
+let panState = null;
+function updateInput(e) {
+  const rect = uiCanvas.getBoundingClientRect();
+  Input.x = e.clientX - rect.left;
+  Input.y = e.clientY - rect.top;
+}
+uiCanvas.addEventListener('pointermove', (e) => {
+  updateInput(e);
+  if (winManager._drag) {
+    winManager.onPointerMove(Input.x, Input.y);
+    renderUI();
+    return;
+  }
+  if (panState) {
+    const dx = Input.x - panState.lastX;
+    const dy = Input.y - panState.lastY;
+    view.x -= dx / view.zoom;
+    view.y -= dy / view.zoom;
+    panState.lastX = Input.x;
+    panState.lastY = Input.y;
+    if (fitMode) fitMode = false;
     render();
-};
-
-fitCheck.onchange = () => {
-    if (fitCheck.checked) {
-        applyFit();
-    }
-};
-
-document.getElementById('edgeCheck').onchange = render;
-document.getElementById('infiniteCheck').onchange = render;
-
-zoomSlider.oninput = () => {
-    const val = parseFloat(zoomSlider.value);
-    const newZoom = Math.pow(2, val);
-    const mX = view.x + (canvas.width / 2) / view.zoom, mY = view.y + (canvas.height / 2) / view.zoom;
-    view.zoom = newZoom;
-    view.x = mX - (canvas.width / 2) / view.zoom; view.y = mY - (canvas.height / 2) / view.zoom;
-    fitCheck.checked = false; // Zoom slider unchecks fit
-    render();
-};
-
-document.getElementById('bitsSlider').oninput = e => { 
-    const val = parseInt(e.target.value);
-    view.bits = val;
-    document.getElementById('bitsDisplay').innerText = val;
-    // Pyramid height = 2^(bits+1) - allow zooming out to see full pyramid + margin
-    zoomSlider.min = (Math.log2(window.innerHeight) - view.bits - 2).toFixed(2);
-    if (fitCheck.checked) {
-        applyFit();
-    } else {
-        render();
-    }
-};
-
-document.querySelectorAll('input[name="palette"]').forEach(radio => {
-    radio.onchange = render;
+    renderUI();
+    return;
+  }
+  renderUI();
 });
-
-document.querySelectorAll('input[name="layout"]').forEach(radio => {
-    radio.onchange = () => {
-        if (fitCheck.checked) applyFit();
-        else render();
-    };
+uiCanvas.addEventListener('pointerdown', (e) => {
+  updateInput(e);
+  uiCanvas.setPointerCapture(e.pointerId);
+  Input.isDown = true;
+  Input.clicked = true;
+  const consumed = winManager.onPointerDown(Input.x, Input.y);
+  renderUI();
+  Input.clicked = false;
+  if (!consumed) {
+    panState = { lastX: Input.x, lastY: Input.y, startX: Input.x, startY: Input.y };
+  }
 });
+uiCanvas.addEventListener('pointerup', (e) => {
+  updateInput(e);
+  uiCanvas.releasePointerCapture?.(e.pointerId);
+  Input.isDown = false;
+  Input.clicked = false;
+  winManager.onPointerUp();
+  if (panState) {
+    const dx = Math.abs(Input.x - panState.startX);
+    const dy = Math.abs(Input.y - panState.startY);
+    if (dx < 3 && dy < 3) {
+      const data = inspectAt(panState.startX, panState.startY);
+      if (data) {
+        inspectorData = data;
+        const insp = winManager.get('inspector');
+        insp.visible = true;
+        // Place top-right, but only first time
+        if (insp._everPlaced !== true) {
+          insp.x = window.innerWidth - 360 - 16;
+          insp.y = 16;
+          insp._everPlaced = true;
+        }
+        winManager.bringToFront('inspector');
+      }
+    }
+    panState = null;
+  }
+  renderUI();
+});
+uiCanvas.addEventListener('wheel', (e) => {
+  updateInput(e);
+  const win = winManager.hitTest(Input.x, Input.y);
+  if (win) return;
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.15 : 1/1.15;
+  const beforeX = view.x + Input.x / view.zoom;
+  const beforeY = view.y + Input.y / view.zoom;
+  view.zoom *= factor;
+  view.x = beforeX - Input.x / view.zoom;
+  view.y = beforeY - Input.y / view.zoom;
+  zoomLog = Math.log2(view.zoom);
+  fitMode = false;
+  render();
+  renderUI();
+}, { passive: false });
 
-window.onresize = resize;
+// ════════════════════════════════════════════════════════════════════
+// Resize
+// ════════════════════════════════════════════════════════════════════
+function resize() {
+  opmapCanvas.width = window.innerWidth;
+  opmapCanvas.height = window.innerHeight;
+  uiCanvas.width = window.innerWidth;
+  uiCanvas.height = window.innerHeight;
+  if (fitMode) applyFit();
+  else render();
+  // First UI pass to compute _panelH for all windows
+  renderUI();
+  // Now anchor status to bottom-left using its real measured height
+  const status = winManager.get('status');
+  if (status && !status._userMoved) {
+    status.y = window.innerHeight - status.visibleH - 16;
+  }
+  // Second UI pass with corrected position
+  renderUI();
+}
+window.addEventListener('resize', resize);
+
+// ════════════════════════════════════════════════════════════════════
+// Init
+// ════════════════════════════════════════════════════════════════════
+setupWindows();
 resize();
-updateLogicUI();
-// Apply fit on startup since checkbox is checked by default
-if (fitCheck.checked) {
-    applyFit();
-}
+// Status panel needs an initial render pass to know its height before we can position it correctly
+renderUI();
+const status = winManager.get('status');
+if (status) { status.y = window.innerHeight - status.visibleH - 16; renderUI(); }
 </script>
 </body>
 </html>
