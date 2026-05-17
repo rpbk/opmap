@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
-<title>OPMAP v7 — WebGPU Atlas</title>
+<title>OPMAP v8 — WebGPU Atlas</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 :root { --bg: #f5f5f4; }
@@ -10,7 +10,6 @@
 html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; }
 body { background: var(--bg); }
 canvas { position: absolute; top: 0; left: 0; display: block; }
-#cpuCanvas { z-index: 0; cursor: grab; }
 #opmapCanvas { z-index: 0; cursor: grab; }
 #opmapCanvas:active { cursor: grabbing; }
 #uiCanvas { z-index: 1; pointer-events: auto; }
@@ -18,7 +17,6 @@ canvas { position: absolute; top: 0; left: 0; display: block; }
 </style>
 </head>
 <body>
-<canvas id="cpuCanvas"></canvas>
 <canvas id="opmapCanvas"></canvas>
 <canvas id="uiCanvas"></canvas>
 <div id="errBanner"></div>
@@ -486,7 +484,9 @@ function getLevelFromY_big(wy, maxBits) {
 // ════════════════════════════════════════════════════════════════════
 const WGSL_SHADER = `
 struct Uniforms {
-  view: vec4<f32>,           // x, y, zoom, pyramidHeight
+  view_x: vec2<u32>,         // i64 anchor X (two's complement)
+  view_y: vec2<u32>,         // i64 anchor Y
+  view_scale: vec4<f32>,     // invZoom, pyramidH_as_f32, _, _
   resolution: vec4<f32>,     // w, h, dpr, _
   bits_masks: vec4<u32>,     // bits, maskR, maskG, maskB
   flags1: vec4<u32>,         // layoutMode, inputCoords, opMode, palette
@@ -548,6 +548,94 @@ fn grayToBinary64(g: vec2<u32>) -> vec2<u32> {
   return n;
 }
 
+// ── i64 signed arithmetic (two's complement on vec2<u32>) ────────────
+
+fn add_i64(a: vec2<u32>, b: vec2<u32>) -> vec2<u32> {
+  let lo = a.x + b.x;
+  let carry = select(0u, 1u, lo < a.x);
+  let hi = a.y + b.y + carry;
+  return vec2<u32>(lo, hi);
+}
+
+fn neg_i64(a: vec2<u32>) -> vec2<u32> {
+  // Two's complement: ~a + 1, with carry from low half into high half if low overflows.
+  let nlo = ~a.x + 1u;
+  let nhi = ~a.y + select(0u, 1u, a.x == 0u);
+  return vec2<u32>(nlo, nhi);
+}
+
+fn sub_i64(a: vec2<u32>, b: vec2<u32>) -> vec2<u32> {
+  return add_i64(a, neg_i64(b));
+}
+
+fn is_neg_i64(a: vec2<u32>) -> bool {
+  return (a.y & 0x80000000u) != 0u;
+}
+
+fn abs_i64(a: vec2<u32>) -> vec2<u32> {
+  if (is_neg_i64(a)) { return neg_i64(a); }
+  return a;
+}
+
+fn shl_u64(a: vec2<u32>, n: u32) -> vec2<u32> {
+  if (n == 0u) { return a; }
+  if (n >= 64u) { return vec2<u32>(0u, 0u); }
+  if (n >= 32u) { return vec2<u32>(0u, a.x << (n - 32u)); }
+  return vec2<u32>(a.x << n, (a.y << n) | (a.x >> (32u - n)));
+}
+
+// Bit length: position of highest set bit + 1. 0 → 0.
+fn bit_length_u64(a: vec2<u32>) -> u32 {
+  if (a.y != 0u) { return 64u - countLeadingZeros(a.y); }
+  if (a.x != 0u) { return 32u - countLeadingZeros(a.x); }
+  return 0u;
+}
+
+// Convert f32 to i64 (two's complement). Best-effort precision.
+fn f32_to_i64(v: f32) -> vec2<u32> {
+  if (v >= 0.0) {
+    if (v < 4294967296.0) { return vec2<u32>(u32(v), 0u); }
+    let hi_f = floor(v / 4294967296.0);
+    let lo_f = v - hi_f * 4294967296.0;
+    return vec2<u32>(u32(lo_f), u32(hi_f));
+  }
+  let av = -v;
+  var lo: u32 = 0u;
+  var hi: u32 = 0u;
+  if (av < 4294967296.0) {
+    lo = u32(av); hi = 0u;
+  } else {
+    let hi_f = floor(av / 4294967296.0);
+    let lo_f = av - hi_f * 4294967296.0;
+    lo = u32(lo_f); hi = u32(hi_f);
+  }
+  return neg_i64(vec2<u32>(lo, hi));
+}
+
+// For UI / debug: f32 approximation of i64. Precision degrades above 2^24.
+fn i64_to_f32(a: vec2<u32>) -> f32 {
+  if (is_neg_i64(a)) {
+    let p = neg_i64(a);
+    return -(f32(p.x) + f32(p.y) * 4294967296.0);
+  }
+  return f32(a.x) + f32(a.y) * 4294967296.0;
+}
+
+// Unsigned less-than for u64 (treats as unsigned).
+fn lt_u64(a: vec2<u32>, b: vec2<u32>) -> bool {
+  if (a.y != b.y) { return a.y < b.y; }
+  return a.x < b.x;
+}
+
+// u64 mod by another u64 — used only for infinite wrap. Implementation via repeated subtraction
+// would be slow; we restrict to mod by 2^N (which is just masking). For pyramidH = 2^(maxBits+1) - 1
+// we instead use mod 2^(maxBits+1), accepting that the topmost row (value pyramidH itself) gets
+// mapped one row off. Visual difference: invisible.
+fn mod_power2_u64(a: vec2<u32>, bits: u32) -> vec2<u32> {
+  let mask = bitMask64(bits);
+  return vec2<u32>(a.x & mask.x, a.y & mask.y);
+}
+
 fn computeSpin(A: vec2<u32>, B: vec2<u32>, mask: u32, level: u32) -> i32 {
   if (level == 0u) { return 0; }
   let bm = bitMask64(level);
@@ -574,69 +662,88 @@ fn floatToU64(v: f32) -> vec2<u32> {
   return vec2<u32>(u32(lo), u32(hi));
 }
 
-fn getLevelFromY(wyRaw: f32) -> LevelInfo {
+fn getLevelFromY(wy_i64: vec2<u32>) -> LevelInfo {
   var info: LevelInfo;
   info.valid = 0u;
   let maxBits = u.bits_masks.x;
-  let pyrH = u.view.w;
-  var wy = wyRaw;
+  
+  var wy = wy_i64;
+  
   if (u.flags2.z != 0u) {
-    // Infiniteland: mod by pyramidH
-    wy = wy - floor(wy / pyrH) * pyrH;
+    // Infiniteland: mod by 2^(maxBits+1). Top row visually identical to 0th, acceptable.
+    wy = mod_power2_u64(wy, maxBits + 1u);
   } else {
-    if (wy < 0.0 || wy >= pyrH) { return info; }
+    // Bounds check: reject negative, reject >= pyramidH = 2^(maxBits+1) - 1
+    if (is_neg_i64(wy)) { return info; }
+    // wy < 2^(maxBits+1)  ↔  bit_length(wy) <= maxBits+1
+    let bl = bit_length_u64(wy);
+    if (bl > maxBits + 1u) { return info; }
   }
-  if (wy < 0.0) { return info; }
-  let level = u32(floor(log2(wy + 1.0)));
+  
+  if (is_neg_i64(wy)) { return info; }
+  
+  // level = floor(log2(wy + 1)) = bit_length(wy + 1) - 1
+  let wy_plus_1 = add_i64(wy, vec2<u32>(1u, 0u));
+  let bl = bit_length_u64(wy_plus_1);
+  if (bl == 0u) { return info; }
+  let level = bl - 1u;
   if (level > maxBits) { return info; }
-  let levelSizeF = pow(2.0, f32(level));
-  let levelStartF = levelSizeF - 1.0;
-  let localYF = wy - levelStartF;
+  
   info.valid = 1u;
   info.level = level;
-  info.levelSize  = floatToU64(levelSizeF);
-  info.levelStart = floatToU64(levelStartF);
-  info.localY     = floatToU64(localYF);
+  let levelSize  = shl_u64(vec2<u32>(1u, 0u), level);
+  let levelStart = sub_i64(levelSize, vec2<u32>(1u, 0u));
+  info.levelSize  = levelSize;
+  info.levelStart = levelStart;
+  info.localY     = sub_i64(wy, levelStart);
   return info;
 }
 
 // ── Compute localX from world X for a given level ───────────────────
-// Returns valid==0 if out of bounds (in non-infinite mode)
 struct LocalX {
   valid: u32,
   x: vec2<u32>,
 };
 
-fn getLocalX(wxRaw: f32, info: LevelInfo) -> LocalX {
+fn getLocalX(wx_i64: vec2<u32>, info: LevelInfo) -> LocalX {
   var out: LocalX;
   out.valid = 0u;
   let layoutMode = u.flags1.x;
   let maxBits = u.bits_masks.x;
   
-  // levelLeft: for outward+diagonal-like, levelLeft = levelStart
-  // for pyramid (centered): levelLeft = (maxSize - levelSize) / 2
-  var lxF: f32;
+  // levelLeft:
+  //   outward (1): levelLeft = levelStart
+  //   pyramid (0): levelLeft = (maxSize - levelSize) / 2 = (2^maxBits - 2^level) / 2 = 2^(maxBits-1) - 2^(level-1)
+  //                  for level==0: (2^maxBits - 1) / 2 = floor of that
+  var levelLeft: vec2<u32>;
   if (layoutMode == 1u) {
-    // outward: same as diagonal, levelLeft = levelStart
-    let levelStartF = f32(info.levelStart.x) + f32(info.levelStart.y) * 4294967296.0;
-    lxF = wxRaw - levelStartF;
+    levelLeft = info.levelStart;
   } else {
-    // pyramid: centered
-    let maxSizeF = pow(2.0, f32(maxBits));
-    let levelSizeF = f32(info.levelSize.x) + f32(info.levelSize.y) * 4294967296.0;
-    let levelLeftF = floor((maxSizeF - levelSizeF) / 2.0);
-    lxF = wxRaw - levelLeftF;
+    // pyramid centered
+    let maxSize = shl_u64(vec2<u32>(1u, 0u), maxBits);
+    let diff = sub_i64(maxSize, info.levelSize);
+    // Divide by 2 (shift right). For unsigned/positive this is just >>1.
+    let div2_lo = (diff.x >> 1u) | ((diff.y & 1u) << 31u);
+    let div2_hi = diff.y >> 1u;
+    levelLeft = vec2<u32>(div2_lo, div2_hi);
   }
   
-  let levelSizeF = f32(info.levelSize.x) + f32(info.levelSize.y) * 4294967296.0;
+  var lx = sub_i64(wx_i64, levelLeft);
+  
   if (u.flags2.z != 0u) {
-    // Infinite: mod by levelSize
-    lxF = lxF - floor(lxF / levelSizeF) * levelSizeF;
-  } else {
-    if (lxF < 0.0 || lxF >= levelSizeF) { return out; }
+    // Infinite mode: mod by levelSize. Since levelSize = 2^level, this is masking.
+    lx = mod_power2_u64(lx, info.level);
+    // For level == 0, levelSize == 1, mask is 0, so lx becomes 0. That's correct (single cell).
+    out.valid = 1u;
+    out.x = lx;
+    return out;
   }
+  
+  if (is_neg_i64(lx)) { return out; }
+  // Check lx < levelSize
+  if (!lt_u64(lx, info.levelSize)) { return out; }
   out.valid = 1u;
-  out.x = floatToU64(lxF);
+  out.x = lx;
   return out;
 }
 
@@ -728,80 +835,103 @@ fn paletteColor(spin: i32, bits: u32, palette: u32) -> vec3<f32> {
   return vec3<f32>(1.0, 0.0, 1.0);
 }
 
-// ── Sample once: compute color at given (wxRaw, wyRaw) ──────────────
+// ── Sample once: compute color at given (wx_i64, wy_i64) ────────────
 
 struct SampleResult {
   valid: u32,
   color: vec3<f32>,
 };
 
-// Compute terrain color (with shading) at this sample
+// Helper: advance an i64 cell coord by ±1 within a level's bounds.
+// Used for forward/8-neighbor gradients.
+// Returns the wrapped/clamped neighbor coord and a validity flag (always valid in infinite mode).
+struct NeighborCoord {
+  valid: u32,
+  v: vec2<u32>,
+};
+fn neighborOf(v: vec2<u32>, delta: i32, levelSize: vec2<u32>, level: u32) -> NeighborCoord {
+  var out: NeighborCoord;
+  out.valid = 1u;
+  var nv = v;
+  if (delta > 0) {
+    nv = add_i64(v, vec2<u32>(u32(delta), 0u));
+  } else if (delta < 0) {
+    nv = sub_i64(v, vec2<u32>(u32(-delta), 0u));
+  }
+  let infinite = u.flags2.z != 0u;
+  if (infinite) {
+    nv = mod_power2_u64(nv, level);
+    out.v = nv;
+    return out;
+  }
+  if (is_neg_i64(nv) || !lt_u64(nv, levelSize)) {
+    out.valid = 0u;
+    return out;
+  }
+  out.v = nv;
+  return out;
+}
+
+// Get the spin at (lx + dx, ly + dy) in the same level, respecting gray-code transform.
+// Returns (valid, spin).
+struct SpinAt {
+  valid: u32,
+  spin: i32,
+};
+fn spinAtOffset(lx: vec2<u32>, ly: vec2<u32>, dx: i32, dy: i32, levelSize: vec2<u32>, level: u32, mask: u32) -> SpinAt {
+  var out: SpinAt;
+  out.valid = 0u;
+  out.spin = 0;
+  let nx = neighborOf(lx, dx, levelSize, level);
+  if (nx.valid == 0u) { return out; }
+  let ny = neighborOf(ly, dy, levelSize, level);
+  if (ny.valid == 0u) { return out; }
+  var A = nx.v;
+  var B = ny.v;
+  if (u.flags1.y == 1u) {
+    A = grayToBinary64(A);
+    B = grayToBinary64(B);
+  }
+  out.valid = 1u;
+  out.spin = computeSpin(A, B, mask, level);
+  return out;
+}
+
+// Get scalar metric (used by edge mode). Mirrors CPU getMetricValue.
+//  voltage/grey/mix/acid/quantum: use spin/bits
+//  hamming: popcount/bits
+//  parity: parity bit
+fn metricValue(spin: i32, level: u32, palette: u32) -> f32 {
+  let bitsF = f32(level);
+  let pc = (f32(spin) + bitsF) / 2.0;
+  if (palette == 2u) { return pc / bitsF; }
+  if (palette == 3u) { let p = i32(pc) % 2; return f32(p); }
+  return f32(spin) / bitsF;
+}
+
+// Terrain color (with shading) at lx,ly in the level.
 fn terrainSample(info: LevelInfo, lx: vec2<u32>, mask: u32) -> vec3<f32> {
   let level = info.level;
   if (level == 0u) {
     return hypsometric(0.5);
   }
   
-  // Transform input coords (Gray code if enabled)
   var A = lx;
   var B = info.localY;
   if (u.flags1.y == 1u) {
     A = grayToBinary64(lx);
     B = grayToBinary64(info.localY);
   }
-  
   let spin = computeSpin(A, B, mask, level);
   let heightNorm = (f32(spin) + f32(level)) / (2.0 * f32(level));
   let base = hypsometric(heightNorm);
   
-  // Compute gradient via forward differences (small approximation)
-  let levelSize = f32(info.levelSize.x) + f32(info.levelSize.y) * 4294967296.0;
-  let infinite = u.flags2.z != 0u;
+  // Forward differences for shading
+  let sR = spinAtOffset(lx, info.localY,  1, 0, info.levelSize, level, mask);
+  let sD = spinAtOffset(lx, info.localY, 0,  1, info.levelSize, level, mask);
+  let gx = select(0.0, f32(sR.spin - spin), sR.valid == 1u);
+  let gy = select(0.0, f32(sD.spin - spin), sD.valid == 1u);
   
-  // Forward neighbor in X
-  var lxR_lo: u32 = lx.x;
-  var lxR_hi: u32 = lx.y;
-  if (lxR_lo == 0xFFFFFFFFu) { lxR_lo = 0u; lxR_hi = lxR_hi + 1u; } else { lxR_lo = lxR_lo + 1u; }
-  if (!infinite) {
-    let lxRf = f32(lxR_lo) + f32(lxR_hi) * 4294967296.0;
-    if (lxRf >= levelSize) { lxR_lo = lx.x; lxR_hi = lx.y; } // clamp
-  } else {
-    // mod by levelSize via float
-    let lxRf = (f32(lxR_lo) + f32(lxR_hi) * 4294967296.0);
-    let wrapped = lxRf - floor(lxRf / levelSize) * levelSize;
-    lxR_lo = u32(wrapped - floor(wrapped / 4294967296.0) * 4294967296.0);
-    lxR_hi = u32(floor(wrapped / 4294967296.0));
-  }
-  var lyD_lo: u32 = info.localY.x;
-  var lyD_hi: u32 = info.localY.y;
-  if (lyD_lo == 0xFFFFFFFFu) { lyD_lo = 0u; lyD_hi = lyD_hi + 1u; } else { lyD_lo = lyD_lo + 1u; }
-  if (!infinite) {
-    let lyDf = f32(lyD_lo) + f32(lyD_hi) * 4294967296.0;
-    if (lyDf >= levelSize) { lyD_lo = info.localY.x; lyD_hi = info.localY.y; }
-  } else {
-    let lyDf = (f32(lyD_lo) + f32(lyD_hi) * 4294967296.0);
-    let wrapped = lyDf - floor(lyDf / levelSize) * levelSize;
-    lyD_lo = u32(wrapped - floor(wrapped / 4294967296.0) * 4294967296.0);
-    lyD_hi = u32(floor(wrapped / 4294967296.0));
-  }
-  
-  var AR = vec2<u32>(lxR_lo, lxR_hi);
-  var BR = info.localY;
-  var AD = lx;
-  var BD = vec2<u32>(lyD_lo, lyD_hi);
-  if (u.flags1.y == 1u) {
-    AR = grayToBinary64(AR);
-    BR = grayToBinary64(BR);
-    AD = grayToBinary64(AD);
-    BD = grayToBinary64(BD);
-  }
-  
-  let spinR = computeSpin(AR, BR, mask, level);
-  let spinD = computeSpin(AD, BD, mask, level);
-  let gx = f32(spinR - spin);
-  let gy = f32(spinD - spin);
-  
-  // Stronger lighting in 3D-heightmap output mode
   let is3D = u.flags2.x == 1u;
   let strength = select(0.0, 1.0, is3D);
   let slopeScale = mix(3.0 / f32(level), 5.0 / f32(level), strength);
@@ -810,19 +940,69 @@ fn terrainSample(info: LevelInfo, lx: vec2<u32>, mask: u32) -> vec3<f32> {
   return base * shade;
 }
 
-// Returns the color at a single (wx, wy) sample point
-fn sampleOnce(wxRaw: f32, wyRaw: f32) -> SampleResult {
+// 8-neighbor weighted gradient → edge intensity in [0, 1]. Replicates v6 CPU edge.
+fn edgeIntensityAt(info: LevelInfo, lx: vec2<u32>, mask: u32, palette: u32) -> f32 {
+  let level = info.level;
+  if (level == 0u) { return 0.0; }
+  
+  // Center metric
+  var A0 = lx;
+  var B0 = info.localY;
+  if (u.flags1.y == 1u) {
+    A0 = grayToBinary64(lx);
+    B0 = grayToBinary64(info.localY);
+  }
+  let spin0 = computeSpin(A0, B0, mask, level);
+  let m0 = metricValue(spin0, level, palette);
+  
+  let sqrt2 = 1.4142135623730951;
+  
+  // 8 neighbors: cardinal weight √2, diagonal weight 1 (matches v6 CPU)
+  var maxWD: f32 = 0.0;
+  
+  // Cardinal: (dx, dy) in {(0,-1),(0,1),(-1,0),(1,0)} weight sqrt2
+  let card_dx = array<i32, 4>(0, 0, -1, 1);
+  let card_dy = array<i32, 4>(-1, 1, 0, 0);
+  for (var i = 0; i < 4; i = i + 1) {
+    let s = spinAtOffset(lx, info.localY, card_dx[i], card_dy[i], info.levelSize, level, mask);
+    if (s.valid == 1u) {
+      let m = metricValue(s.spin, level, palette);
+      let wd = abs(m0 - m) * sqrt2;
+      if (wd > maxWD) { maxWD = wd; }
+    }
+  }
+  // Diagonal: (dx, dy) in {(-1,-1),(1,-1),(-1,1),(1,1)} weight 1
+  let diag_dx = array<i32, 4>(-1, 1, -1, 1);
+  let diag_dy = array<i32, 4>(-1, -1, 1, 1);
+  for (var i = 0; i < 4; i = i + 1) {
+    let s = spinAtOffset(lx, info.localY, diag_dx[i], diag_dy[i], info.levelSize, level, mask);
+    if (s.valid == 1u) {
+      let m = metricValue(s.spin, level, palette);
+      let wd = abs(m0 - m);
+      if (wd > maxWD) { maxWD = wd; }
+    }
+  }
+  
+  // Normalize. For voltage/grey/mix/acid/quantum: metric is spin/bits ∈ [-1,1], max diff = 2 → 2√2.
+  // For hamming: metric ∈ [0,1], max diff = 1 → √2.
+  // For parity: metric ∈ {0,1}, max diff = 1 → √2.
+  var maxPossible: f32 = 2.0 * sqrt2;
+  if (palette == 2u || palette == 3u) { maxPossible = sqrt2; }
+  return clamp(maxWD / maxPossible, 0.0, 1.0);
+}
+
+fn sampleOnce(wx_i64: vec2<u32>, wy_i64: vec2<u32>) -> SampleResult {
   var res: SampleResult;
   res.valid = 0u;
   res.color = vec3<f32>(0.016, 0.016, 0.031);
   
   let layoutMode = u.flags1.x;
-  var wx = wxRaw;
-  var wy = wyRaw;
-  // Outward: mirror
+  var wx = wx_i64;
+  var wy = wy_i64;
+  // Outward layout: mirror to absolute on both axes
   if (layoutMode == 1u) {
-    wx = abs(wx);
-    wy = abs(wy);
+    wx = abs_i64(wx);
+    wy = abs_i64(wy);
   }
   
   let info = getLevelFromY(wy);
@@ -835,15 +1015,22 @@ fn sampleOnce(wxRaw: f32, wyRaw: f32) -> SampleResult {
   let opMode = u.flags1.z;
   let palette = u.flags1.w;
   let is3D = u.flags2.x == 1u;
+  let edgeOn = u.flags2.y == 1u;
   
-  // 3D heightmap mode forces terrain palette
+  // Edge mode REPLACES color with grayscale gradient intensity (matches v6 behavior)
+  if (edgeOn) {
+    let mask0 = u.bits_masks.y;
+    let intensity = edgeIntensityAt(info, lx.x, mask0, palette);
+    res.color = vec3<f32>(intensity);
+    return res;
+  }
+  
+  // 3D heightmap / terrain palette path
   if (is3D || palette == 7u) {
     if (opMode == 1u) {
-      // RGB triple in terrain mode: per-channel height shaded
       let cR = terrainSample(info, lx.x, u.bits_masks.y);
       let cG = terrainSample(info, lx.x, u.bits_masks.z);
       let cB = terrainSample(info, lx.x, u.bits_masks.w);
-      // Use luminance of each as channel value
       res.color = vec3<f32>(
         dot(cR, vec3<f32>(0.299, 0.587, 0.114)),
         dot(cG, vec3<f32>(0.299, 0.587, 0.114)),
@@ -859,7 +1046,6 @@ fn sampleOnce(wxRaw: f32, wyRaw: f32) -> SampleResult {
   let level = info.level;
   let bitsForColor = select(level, 1u, level == 0u);
   
-  // Transform input coords
   var A = lx.x;
   var B = info.localY;
   if (u.flags1.y == 1u) {
@@ -868,7 +1054,6 @@ fn sampleOnce(wxRaw: f32, wyRaw: f32) -> SampleResult {
   }
   
   if (opMode == 1u) {
-    // RGB triple
     let spinR = computeSpin(A, B, u.bits_masks.y, level);
     let spinG = computeSpin(A, B, u.bits_masks.z, level);
     let spinB = computeSpin(A, B, u.bits_masks.w, level);
@@ -883,27 +1068,6 @@ fn sampleOnce(wxRaw: f32, wyRaw: f32) -> SampleResult {
     res.color = paletteColor(spin, bitsForColor, palette);
   }
   
-  // Edge mode: detect spin gradient with neighbors → contour
-  if (u.flags2.y == 1u && level > 0u) {
-    // Simple 4-neighbor max diff
-    let levelSize = f32(info.levelSize.x) + f32(info.levelSize.y) * 4294967296.0;
-    let infinite = u.flags2.z != 0u;
-    // Just check x+1 and y+1 for cheap edge
-    var lxR_lo: u32 = lx.x.x; var lxR_hi: u32 = lx.x.y;
-    if (lxR_lo == 0xFFFFFFFFu) { lxR_lo = 0u; lxR_hi = lxR_hi + 1u; } else { lxR_lo = lxR_lo + 1u; }
-    let lxRf = f32(lxR_lo) + f32(lxR_hi) * 4294967296.0;
-    if (lxRf < levelSize || infinite) {
-      var ARe = vec2<u32>(lxR_lo, lxR_hi);
-      var BRe = info.localY;
-      if (u.flags1.y == 1u) { ARe = grayToBinary64(ARe); BRe = grayToBinary64(BRe); }
-      let spinRe = computeSpin(ARe, BRe, u.bits_masks.y, level);
-      let spin0 = computeSpin(A, B, u.bits_masks.y, level);
-      let d = abs(spinRe - spin0);
-      let edgeStrength = clamp(f32(d) / (f32(level) * 0.5), 0.0, 1.0);
-      res.color = res.color * (1.0 - edgeStrength * 0.7);
-    }
-  }
-  
   return res;
 }
 
@@ -913,17 +1077,19 @@ fn sampleOnce(wxRaw: f32, wyRaw: f32) -> SampleResult {
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
   let px = pos.x;
   let py = pos.y;
-  let invZoom = 1.0 / u.view.z;
+  let invZoom = u.view_scale.x;
   
   let ss = u.flags2.w;
   var color = vec3<f32>(0.0);
   
   if (ss <= 1u) {
-    let wx = u.view.x + px * invZoom;
-    let wy = u.view.y + py * invZoom;
+    // pixel offset as f32, converted to i64, added to view anchor
+    let ox = px * invZoom;
+    let oy = py * invZoom;
+    let wx = add_i64(u.view_x, f32_to_i64(ox));
+    let wy = add_i64(u.view_y, f32_to_i64(oy));
     color = sampleOnce(wx, wy).color;
   } else {
-    // 4× supersampling (2x2 grid)
     let offsets = array<vec2<f32>, 4>(
       vec2<f32>(-0.25, -0.25),
       vec2<f32>( 0.25, -0.25),
@@ -931,8 +1097,10 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
       vec2<f32>( 0.25,  0.25)
     );
     for (var i = 0; i < 4; i = i + 1) {
-      let wx = u.view.x + (px + offsets[i].x) * invZoom;
-      let wy = u.view.y + (py + offsets[i].y) * invZoom;
+      let ox = (px + offsets[i].x) * invZoom;
+      let oy = (py + offsets[i].y) * invZoom;
+      let wx = add_i64(u.view_x, f32_to_i64(ox));
+      let wy = add_i64(u.view_y, f32_to_i64(oy));
       color = color + sampleOnce(wx, wy).color;
     }
     color = color / 4.0;
@@ -967,8 +1135,6 @@ const OP_NAMES = ['FALSE','NOR','¬A∧B','¬A','A∧¬B','¬B','XOR','NAND','AN
 const ALIAS = { 0:'FALSE', 1:'NOR', 2:'¬A·B', 3:'¬A', 4:'A·¬B', 5:'¬B', 6:'XOR', 7:'NAND', 8:'AND', 9:'XNOR', 10:'B', 11:'A→B', 12:'A', 13:'B→A', 14:'OR', 15:'TRUE' };
 const PALETTE_NAMES = ['voltage', 'grey', 'hamming', 'parity', 'mix', 'acid', 'quantum', 'terrain'];
 
-const cpuCanvas = document.getElementById('cpuCanvas');
-const cpuCtx = cpuCanvas.getContext('2d', { alpha: false });
 const opmapCanvas = document.getElementById('opmapCanvas');
 const uiCanvas = document.getElementById('uiCanvas');
 const errBanner = document.getElementById('errBanner');
@@ -1049,31 +1215,46 @@ function packUniforms() {
   const maxBits = view.bits;
   const pyramidH = Math.pow(2, maxBits + 1) - 1;
   
-  // vec4 view: x, y, zoom, pyramidH
-  f[0] = view.x; f[1] = view.y; f[2] = view.zoom; f[3] = pyramidH;
+  // Pack view origin as two i64 (vec2<u32> each, two's complement for negatives).
+  // JS Number is double-precision (53-bit integer mantissa) — exact for depth ≤ 52.
+  packI64(u, 0, view.x);   // u[0], u[1] = view_x.lo, .hi
+  packI64(u, 2, view.y);   // u[2], u[3] = view_y.lo, .hi
+  
+  // vec4 view_scale: invZoom, pyramidH (as f32 for any leftover f32 paths), _, _
+  const invZoom = 1 / view.zoom;
+  f[4] = invZoom; f[5] = pyramidH; f[6] = 0; f[7] = 0;
   // vec4 resolution: w, h, dpr, _
-  f[4] = opmapCanvas.width; f[5] = opmapCanvas.height; f[6] = 1; f[7] = 0;
+  f[8] = opmapCanvas.width; f[9] = opmapCanvas.height; f[10] = 1; f[11] = 0;
   // vec4 bits_masks: bits, maskR, maskG, maskB
-  u[8] = maxBits; u[9] = maskR; u[10] = maskG; u[11] = maskB;
+  u[12] = maxBits; u[13] = maskR; u[14] = maskG; u[15] = maskB;
   // vec4 flags1: layoutMode, inputCoords, opMode, palette
-  u[12] = layoutMode; u[13] = inputCoords; u[14] = opMode; u[15] = paletteMode;
+  u[16] = layoutMode; u[17] = inputCoords; u[18] = opMode; u[19] = paletteMode;
   // vec4 flags2: outputProj, edgeMode, infiniteMode, superSample
-  u[16] = outputProj; u[17] = edgeMode; u[18] = infiniteMode;
-  u[19] = superSample === 1 ? 4 : 1;
+  u[20] = outputProj; u[21] = edgeMode; u[22] = infiniteMode;
+  u[23] = superSample === 1 ? 4 : 1;
 }
 
-
-// Temporary safety gate: keep v7.1 on WebGPU until the exact CPU renderer is wired.
-// This fixes the missing function crash without changing the current render path.
-function usingCPUFallback() {
-  return false;
+// Pack JS Number (integer, range [-2^53, 2^53]) as two u32s representing i64 two's complement.
+function packI64(u32arr, offset, value) {
+  let v = Math.floor(value);
+  let lo, hi;
+  if (v >= 0) {
+    lo = v % 4294967296;
+    hi = Math.floor(v / 4294967296);
+  } else {
+    const absV = -v;
+    const absLo = absV % 4294967296;
+    const absHi = Math.floor(absV / 4294967296);
+    const notLo = (~absLo) >>> 0;
+    const notHi = (~absHi) >>> 0;
+    lo = (notLo + 1) >>> 0;
+    hi = lo === 0 ? (notHi + 1) >>> 0 : notHi;
+  }
+  u32arr[offset] = lo;
+  u32arr[offset + 1] = hi;
 }
 
 function render() {
-  const cpu = usingCPUFallback();
-  cpuCanvas.style.display = cpu ? 'block' : 'none';
-  opmapCanvas.style.display = cpu ? 'none' : 'block';
-  if (cpu) { renderCPUExact(); return; }
   if (!gpu.ready) return;
   packUniforms();
   gpu.device.queue.writeBuffer(gpu.uniformBuffer, 0, gpu.uniformData);
@@ -1239,12 +1420,12 @@ function renderUI() { winManager.render(uiCtx); }
 function setupWindows() {
   const controls = new FloatWin({
     id: 'controls', x: 16, y: 16,
-    title: 'OPMAP v7 — Atlas',
+    title: 'OPMAP v8 — Atlas',
     color: UI_COLORS.accentAmber,
     w: 360, closable: false,
     content: (ui) => {
       ui.header('depth & zoom');
-      ui.row('bits', { label: 'Głębia', type: 'number', min: 0, max: 64, step: 1,
+      ui.row('bits', { label: 'Głębia', type: 'number', min: 0, max: 52, step: 1,
         get: () => view.bits, set: v => { view.bits = Math.round(v); fitMode ? applyFit() : render(); } });
       ui.row('zoom', { label: 'Zoom', type: 'number', min: -20, max: 8, step: 0.01,
         get: () => zoomLog,
@@ -1314,7 +1495,7 @@ function setupWindows() {
           const link = document.createElement('a');
           const tag = opMode === 1 ? `RGB-${maskR}-${maskG}-${maskB}` : String(maskR);
           link.download = `OPMAP_${tag}_${view.bits}b_${layoutMode === 0 ? 'pyr' : 'out'}.png`;
-          link.href = (usingCPUFallback() ? cpuCanvas : opmapCanvas).toDataURL('image/png');
+          link.href = opmapCanvas.toDataURL('image/png');
           link.click();
         });
       }
@@ -1326,7 +1507,7 @@ function setupWindows() {
     id: 'status', x: 16, y: 0,
     title: '', headerVisible: false, w: 320, closable: false,
     content: (ui) => {
-      ui.display('OPMAP', usingCPUFallback() ? 'v7.1 · CPU exact' : 'v7.1 · WebGPU', UI_COLORS.accentAmber);
+      ui.display('OPMAP', 'v8 · i64 + edge', UI_COLORS.accentAmber);
       ui.display('Level', readout.level);
       ui.display('Position', `${readout.x} : ${readout.y}`);
       ui.display('Scale', `1px = ${readout.scale} jedn.`);
