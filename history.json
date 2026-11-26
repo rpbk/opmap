@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "importedAt": "2026-11-26T14:50:40.018024+00:00",
-  "authorEmailVerification": "pending-account-association",
+  "authorEmailVerification": "confirmed-by-owner-2026-11-26",
   "ordering": "provisional snapshot reading sequence; not proof of historical parentage",
   "datePolicy": "AuthorDate uses archive filesystem modification timestamp as explicitly labelled historical proxy; CommitDate is actual import time.",
   "snapshots": [

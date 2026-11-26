@@ -2,7 +2,7 @@
 
 An interactive atlas of the 16 Boolean operations on binary words.
 
-**Local historical-import pilot — not yet published.**
+Part of [Tempolux](https://www.tempolux.life). By Rafał Borkowski.
 
 ## Run
 
@@ -24,9 +24,7 @@ parent sequence is a provisional reading order, not recovered original Git linea
 Every source hash, original filename, date basis, alias and exclusion is recorded
 in `history.json`. The source bytes were preserved exactly, including line endings.
 
-No license has been selected for this separate repository in this local pilot.
-The MIT license of the earlier Tempolux repository is not automatically applied
-to every independently archived program.
+No license is specified for this repository yet.
 
 ## Inspect locally
 
@@ -37,6 +35,5 @@ git diff snapshot/opmap-v7 snapshot/opmap-v8 -- opmap.html
 git show snapshot/opmap-v6:opmap.html
 ```
 
-No remote is configured. The author email must be checked against the owner's
-GitHub account before publication. GitHub profile attribution is conditional on
-its contribution rules: https://docs.github.com/en/account-and-profile/reference/profile-contributions-reference
+The author email was confirmed by the repository owner. Historical contribution
+attribution follows [GitHub’s contribution rules](https://docs.github.com/en/account-and-profile/reference/profile-contributions-reference).
