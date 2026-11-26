@@ -1,0 +1,188 @@
+{
+  "schema": 1,
+  "importedAt": "2026-11-26T14:50:40.018024+00:00",
+  "authorEmailVerification": "pending-account-association",
+  "ordering": "provisional snapshot reading sequence; not proof of historical parentage",
+  "datePolicy": "AuthorDate uses archive filesystem modification timestamp as explicitly labelled historical proxy; CommitDate is actual import time.",
+  "snapshots": [
+    {
+      "filename": "opmap 2d.html",
+      "sha256": "b66ec813bbd9d21439cb7538bb440c21b885765a7f02a657fc33dbf5e5cbfb93",
+      "bytes": 17562,
+      "lines": 515,
+      "modifiedAt": "2026-02-06T22:32:32+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "OpMap 2D Standalone",
+      "localCopyMatches": true,
+      "branch": "main",
+      "commit": "81a1e56d2f97b49b039437bef1b1f918c7f503fd",
+      "tag": "snapshot/opmap-2d"
+    },
+    {
+      "filename": "opmap2d.html",
+      "sha256": "b749518bcdead6b9a003d68da087176a7a062dce9c593a19f73056af936711dc",
+      "bytes": 23471,
+      "lines": 690,
+      "modifiedAt": "2026-02-07T16:53:22+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "Deep Bit-Map Explorer v7.0 - Logic Programmer",
+      "localCopyMatches": true,
+      "branch": "main",
+      "commit": "37019a376e2fb431e34172cfb4d6e94ff92456aa",
+      "tag": "snapshot/opmap2d"
+    },
+    {
+      "filename": "opmap_pyramid.html",
+      "sha256": "b040a27b4e53983991a686b04a486eb5ba8a8b8ea25cc18ccf772bac49cf24df",
+      "bytes": 29720,
+      "lines": 854,
+      "modifiedAt": "2026-05-16T11:33:00+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "OPMAP Pyramid v8.0 - All Bit-Maps Stacked",
+      "localCopyMatches": true,
+      "branch": "main",
+      "commit": "3bb044c66c742149c10a6252b2c797a774736d73",
+      "tag": "snapshot/opmap-pyramid"
+    },
+    {
+      "filename": "opmap_pyramid_v4.html",
+      "sha256": "928c7e053c3f86482e71a3c26b5989797fb2e8186634690a9905ae80ae9fcf18",
+      "bytes": 34050,
+      "lines": 960,
+      "modifiedAt": "2026-05-16T12:20:22+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "OPMAP Pyramid v8.0 - All Bit-Maps Stacked",
+      "localCopyMatches": true,
+      "branch": "main",
+      "commit": "4ff208703593bb97653fb4b384505209c88255fd",
+      "tag": "snapshot/opmap-pyramid-v4"
+    },
+    {
+      "filename": "opmap_v6.html",
+      "sha256": "48da36de28cf5e96076071c99422fb1778db89adb2a208c1f14f0f9b9572ea53",
+      "bytes": 52683,
+      "lines": 1189,
+      "modifiedAt": "2026-05-16T22:05:50+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "OPMAP v6 — Canvas + SN1E shell",
+      "localCopyMatches": true,
+      "branch": "main",
+      "commit": "0e97a5127bfd419b7a86579de81ece619c00e978",
+      "tag": "snapshot/opmap-v6"
+    },
+    {
+      "filename": "opmap_v7.html",
+      "sha256": "50f816eff6f5a944ef1d395a7f2140d8d1d5af7c7d0ec84cd2cff49cfb6b5391",
+      "bytes": 59590,
+      "lines": 1457,
+      "modifiedAt": "2026-05-16T23:03:02+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "OPMAP v7 — WebGPU Atlas",
+      "localCopyMatches": true,
+      "branch": "main",
+      "commit": "6b8a2dc276cb0095d809f32c9bffc6d51744cd82",
+      "tag": "snapshot/opmap-v7"
+    },
+    {
+      "filename": "opmap_v7_1_hybrid_exact.html",
+      "sha256": "31cd7b9f81f53e7d3ef9f1344cac527b8502b657ceffd07158027633f6b912f0",
+      "bytes": 60042,
+      "lines": 1465,
+      "modifiedAt": "2026-05-16T23:19:00+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "OPMAP v7 — WebGPU Atlas",
+      "localCopyMatches": true,
+      "branch": "main",
+      "commit": "e837529da4e5aa118cf96029117fb66481ad1506",
+      "tag": "snapshot/opmap-v7-1-hybrid-exact"
+    },
+    {
+      "filename": "opmap_v7_1_hotfix_console.html",
+      "sha256": "79f1e6021bafb39e8ea015509ad8b6388fbba3b29f7541e0f420eb2f5d63dca0",
+      "bytes": 60260,
+      "lines": 1472,
+      "modifiedAt": "2026-05-16T23:22:04+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "OPMAP v7 — WebGPU Atlas",
+      "localCopyMatches": true,
+      "branch": "main",
+      "commit": "c473bfc20ad9d52a8b2b7c039403ba040e502b62",
+      "tag": "snapshot/opmap-v7-1-hotfix-console"
+    },
+    {
+      "filename": "opmap_v8.html",
+      "sha256": "15a361f363ebd2db28ecef4e9a9a3b1ccff2fb199e35ae61fd428d69ce27d9db",
+      "bytes": 65564,
+      "lines": 1653,
+      "modifiedAt": "2026-05-17T21:35:36+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "OPMAP v8 — WebGPU Atlas",
+      "localCopyMatches": true,
+      "branch": "main",
+      "commit": "7f455f03389b7396ccb1e72d8fe440d4f82ae18a",
+      "tag": "snapshot/opmap-v8"
+    },
+    {
+      "filename": "opmap 3d.html",
+      "sha256": "5e9b21b0a80954944ca2c7a89b0be2555222e434201d0c2ff5451b973ec4d6ca",
+      "bytes": 19963,
+      "lines": 518,
+      "modifiedAt": "2026-02-06T22:48:02+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "OpMap 3D Standalone",
+      "localCopyMatches": true,
+      "branch": "variant/3d",
+      "commit": "73a70400739891e83b71e60d39cfd16f29d9e071",
+      "tag": "snapshot/opmap-3d"
+    }
+  ],
+  "aliases": [
+    {
+      "filename": "opmap_v7 (1).html",
+      "sha256": "50f816eff6f5a944ef1d395a7f2140d8d1d5af7c7d0ec84cd2cff49cfb6b5391",
+      "bytes": 59590,
+      "lines": 1457,
+      "modifiedAt": "2026-05-16T23:06:32+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "OPMAP v7 — WebGPU Atlas",
+      "localCopyMatches": true,
+      "sameAs": "opmap_v7.html",
+      "commit": "6b8a2dc276cb0095d809f32c9bffc6d51744cd82"
+    }
+  ],
+  "excluded": [
+    {
+      "filename": "notepad_opmap_audio.html",
+      "sha256": "c643af1368be00009302478c0fb068594f4f40e4fc2f5c2284cdd883fc9507e3",
+      "bytes": 37034,
+      "lines": 747,
+      "modifiedAt": "2026-04-24T20:40:04+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "Live Notepad → OpMap Swarm",
+      "localCopyMatches": true,
+      "reason": "Notepad-to-particle swarm experiment; separate application, not part of atlas pilot."
+    },
+    {
+      "filename": "notepad_opmap_live (1).html",
+      "sha256": "3615c0f1d4c73b6720daa4cecff5a9ca72c47b226d07a8ddabb617a98341a948",
+      "bytes": 31270,
+      "lines": 611,
+      "modifiedAt": "2026-04-21T17:37:04+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "Live Notepad → OpMap Swarm",
+      "localCopyMatches": true,
+      "reason": "Notepad-to-particle swarm experiment; separate application, not part of atlas pilot."
+    },
+    {
+      "filename": "notepad_opmap_live.html",
+      "sha256": "3615c0f1d4c73b6720daa4cecff5a9ca72c47b226d07a8ddabb617a98341a948",
+      "bytes": 31270,
+      "lines": 611,
+      "modifiedAt": "2026-04-12T12:35:50+00:00",
+      "dateBasis": "filesystem-modification-proxy-not-confirmed-creation",
+      "title": "Live Notepad → OpMap Swarm",
+      "localCopyMatches": true,
+      "reason": "Notepad-to-particle swarm experiment; separate application, not part of atlas pilot."
+    }
+  ]
+}
