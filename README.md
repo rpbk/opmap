@@ -1,5 +1,7 @@
 # OPMAP
 
+![OPMAP atlas: coloured binary-operation pyramid and interactive controls.](docs/screenshot.png)
+
 An interactive atlas of the 16 Boolean operations on binary words.
 
 Part of [Tempolux](https://www.tempolux.life). By Rafał Borkowski.
